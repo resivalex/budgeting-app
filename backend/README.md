@@ -18,13 +18,6 @@ Configure environment variables:
 
 Google Drive credentials are optional (see Backup section). See [root README](../README.md) for build/run commands.
 
-### Database Migrations
-
-```bash
-poetry run alembic revision --autogenerate -m "description"
-poetry run alembic upgrade head
-```
-
 ## Backup & Restore
 
 See [backup/README.md](./src/budgeting_app_backend/backup/README.md) for ZIP structure details.
