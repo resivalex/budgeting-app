@@ -31,10 +31,6 @@ class StorageService {
   remove(key: StorageKey): void {
     localStorage.removeItem(key)
   }
-
-  has(key: StorageKey): boolean {
-    return localStorage.getItem(key) !== null
-  }
 }
 
 export default StorageService

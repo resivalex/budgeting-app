@@ -1,7 +1,20 @@
+import csv
+import io
 import pycouchdb
 import pycouchdb.exceptions
-import pandas as pd
-import io
+
+COLUMNS = [
+    "datetime",
+    "account_from",
+    "account_to",
+    "category",
+    "amount",
+    "currency",
+    "payee",
+    "comment",
+    "bucket_from",
+    "bucket_to",
+]
 
 
 class CsvExporting:
@@ -12,53 +25,40 @@ class CsvExporting:
         db = _get_or_create_database(self.__server, "budgeting")
         account_id_to_name = _load_account_id_to_name_map(db)
         bucket_id_to_name = _load_bucket_id_to_name_map(db)
-        records = db.all()
-        records = [
-            doc["doc"] for doc in records
+        transactions = [
+            doc["doc"] for doc in db.all()
             if doc["doc"].get("kind") == "transaction"
         ]
-        for record in records:
-            account_from = record.get("account_from", "")
-            account_to = record.get("account_to", "")
-            bucket_from = record.get("bucket_from", "default")
-            bucket_to = record.get("bucket_to", "default")
-            record["account_from_name"] = account_id_to_name.get(account_from, account_from)
-            record["account_to_name"] = account_id_to_name.get(account_to, account_to)
-            record["bucket_from_name"] = bucket_id_to_name.get(bucket_from, bucket_from)
-            record["bucket_to_name"] = bucket_id_to_name.get(bucket_to, bucket_to)
-            record["payee"] = record.get("counterparty", "")
-        columns = [
-            "datetime",
-            "account_from_name",
-            "account_to_name",
-            "category",
-            "amount",
-            "currency",
-            "payee",
-            "comment",
-            "bucket_from_name",
-            "bucket_to_name",
-        ]
-        if len(records) == 0:
-            df = pd.DataFrame(columns=columns)
-        else:
-            df = pd.DataFrame(records)
-            keep_cols = [c for c in columns if c in df.columns]
-            df = df[keep_cols]
-            df = df.sort_values(by=["datetime"], ascending=False)
-            df = df[columns]
-        column_renames = {
-            "account_from_name": "account_from",
-            "account_to_name": "account_to",
-            "bucket_from_name": "bucket_from",
-            "bucket_to_name": "bucket_to",
-        }
-        df = df.rename(columns=column_renames)
+        return _to_csv(transactions, account_id_to_name, bucket_id_to_name)
 
-        stream = io.StringIO()
-        df.to_csv(stream, index=False)
 
-        return stream.getvalue()
+def _to_csv(transactions, account_id_to_name, bucket_id_to_name):
+    rows = []
+    for record in transactions:
+        account_from = record.get("account_from", "")
+        account_to = record.get("account_to", "")
+        bucket_from = record.get("bucket_from", "default")
+        bucket_to = record.get("bucket_to", "default")
+        rows.append({
+            "datetime": record.get("datetime", ""),
+            "account_from": account_id_to_name.get(account_from, account_from),
+            "account_to": account_id_to_name.get(account_to, account_to),
+            "category": record.get("category", ""),
+            "amount": record.get("amount", ""),
+            "currency": record.get("currency", ""),
+            "payee": record.get("counterparty", ""),
+            "comment": record.get("comment", ""),
+            "bucket_from": bucket_id_to_name.get(bucket_from, bucket_from),
+            "bucket_to": bucket_id_to_name.get(bucket_to, bucket_to),
+        })
+
+    rows.sort(key=lambda r: r["datetime"], reverse=True)
+
+    stream = io.StringIO()
+    writer = csv.DictWriter(stream, fieldnames=COLUMNS, lineterminator="\n")
+    writer.writeheader()
+    writer.writerows(rows)
+    return stream.getvalue()
 
 
 def _load_account_id_to_name_map(db):
@@ -83,3 +83,29 @@ def _get_or_create_database(server, db_name):
     if db_name not in server:
         server.create(db_name)
     return server.database(db_name)
+
+
+def _demo():
+    # empty -> header row only
+    assert _to_csv([], {}, {}) == ",".join(COLUMNS) + "\n"
+
+    accounts = {"a1": "Cash", "a2": "Card"}
+    txs = [
+        {"kind": "transaction", "datetime": "2023-01-01T00:00", "account_from": "a1",
+         "amount": 10, "counterparty": "Shop"},
+        {"kind": "transaction", "datetime": "2023-03-01T00:00", "account_to": "a2",
+         "amount": 20},
+    ]
+    out = _to_csv(txs, accounts, {})
+    lines = out.splitlines()
+    assert lines[0] == ",".join(COLUMNS)
+    # sorted datetime-descending: March row before January row
+    assert lines[1].startswith("2023-03-01T00:00,")
+    assert lines[2].startswith("2023-01-01T00:00,")
+    # id->name resolution + counterparty->payee mapping, unknown bucket falls back to "default"
+    assert "Cash" in lines[2] and "Shop" in lines[2] and ",default,default" in lines[2]
+    print("ok")
+
+
+if __name__ == "__main__":
+    _demo()

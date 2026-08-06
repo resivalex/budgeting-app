@@ -89,7 +89,6 @@ docker-compose -f docker-compose.dev.yml up -d
 ```bash
 cd backend
 cp .env.example .env
-poetry run alembic upgrade head
 poetry run uvicorn main:app --reload
 ```
 
