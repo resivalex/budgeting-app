@@ -4,6 +4,7 @@ import Select from 'react-select'
 import styled from 'styled-components'
 import { useIsMobile } from '@/hooks'
 import { OverlayOption, OverlayWithSearch } from '@/components/FullscreenOverlay'
+import { matchesCrossLanguage } from '@/utils/en-ru-matching'
 
 interface Props {
   category: string
@@ -73,7 +74,7 @@ export default function Category({
 
   if (isMobile) {
     const filteredOptions = search
-      ? categoryOptions.filter((o) => o.label.toLowerCase().includes(search.toLowerCase()))
+      ? categoryOptions.filter((o) => matchesCrossLanguage(o.label, search))
       : categoryOptions
     const selectedOption = categoryOptions.find((o) => o.value === category)
     const optionsWithSelectedOnTop =
@@ -124,6 +125,7 @@ export default function Category({
             handleCategoryChange(selectedOption.value)
           }}
           options={categoryOptions}
+          filterOption={(option, input) => matchesCrossLanguage(option.label, input)}
           styles={reactSelectSmallStyles}
           placeholder="Выберите из списка..."
         />
