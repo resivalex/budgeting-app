@@ -4,6 +4,7 @@ import Select from 'react-select'
 import styled from 'styled-components'
 import { useIsMobile } from '@/hooks'
 import { OverlayOption, OverlayWithSearch } from '@/components/FullscreenOverlay'
+import { matchesCrossLanguage } from '@/utils/en-ru-matching'
 
 interface Props {
   budgetName: string
@@ -75,7 +76,7 @@ export default function BudgetName({
 
   if (isMobile) {
     const filteredOptions = search
-      ? budgetNameOptions.filter((o) => o.label.toLowerCase().includes(search.toLowerCase()))
+      ? budgetNameOptions.filter((o) => matchesCrossLanguage(o.label, search))
       : budgetNameOptions
 
     return (
@@ -121,6 +122,7 @@ export default function BudgetName({
             handleBudgetNameChange(selectedOption.value)
           }}
           options={budgetNameOptions}
+          filterOption={(option, input) => matchesCrossLanguage(option.label, input)}
           styles={reactSelectSmallStyles}
           placeholder="Выберите из списка..."
         />
