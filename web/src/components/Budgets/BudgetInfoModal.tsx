@@ -153,11 +153,14 @@ export default function BudgetInfoModal({
               {breakdown}
             </div>
           )}
-          {openSection === 'transactions' && (
-            <div style={{ height: 300, display: 'flex' }}>
-              <TransactionsContainer transactions={transactions} onRemove={onTransactionRemove} />
-            </div>
-          )}
+          {openSection === 'transactions' &&
+            (transactions.length === 0 ? (
+              <p className="has-text-grey">Транзакций нет</p>
+            ) : (
+              <div style={{ height: 300, display: 'flex' }}>
+                <TransactionsContainer transactions={transactions} onRemove={onTransactionRemove} />
+              </div>
+            ))}
         </section>
       </div>
     </div>
