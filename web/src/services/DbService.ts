@@ -99,6 +99,7 @@ export default class DbService {
             date: ml.date,
             currency: ml.currency,
             amount: ml.amount,
+            breakdown: ml.breakdown ?? '',
           })),
         })),
       }
@@ -135,6 +136,7 @@ export default class DbService {
           date: ml.date,
           currency: ml.currency,
           amount: ml.amount,
+          breakdown: ml.breakdown,
         })),
       })),
     }

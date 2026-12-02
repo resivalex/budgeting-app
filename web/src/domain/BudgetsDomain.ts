@@ -19,6 +19,7 @@ interface MonthSpendingLimit {
   categories: string[]
   currency: string
   amount: number
+  breakdown: string
   isEditable: boolean
 }
 
@@ -28,6 +29,7 @@ export interface BudgetResult {
   color: string
   currency: string
   amount: number
+  breakdown: string
   categories: string[]
   transactions: TransactionDTO[]
   spentAmount: number
@@ -71,7 +73,7 @@ class BudgetsDomain {
       existingMonth.currency = currency
       existingMonth.amount = amount
     } else {
-      limit.monthLimits.push({ date: monthDate, currency, amount })
+      limit.monthLimits.push({ date: monthDate, currency, amount, breakdown: '' })
     }
 
     await this.dbService.saveSpendingLimits(spendingLimits)
@@ -134,6 +136,7 @@ class BudgetsDomain {
         color: '#b6b6b6',
         currency: currencyConfig.mainCurrency,
         amount: 0,
+        breakdown: '',
         categories: [],
         isEditable: false,
       },
@@ -150,6 +153,7 @@ class BudgetsDomain {
       color: totalLimit.color,
       currency: totalLimit.currency,
       amount: totalLimit.amount,
+      breakdown: totalLimit.breakdown,
       categories: totalLimit.categories,
       transactions: commonBudgets.flatMap((b) => b.transactions),
       spentAmount: commonBudgets.reduce(
@@ -264,6 +268,7 @@ class BudgetsDomain {
         categories: spendingLimit.categories ?? [],
         currency: monthLimit.currency,
         amount: monthLimit.amount,
+        breakdown: monthLimit.breakdown,
         isEditable: true,
       }
     })
@@ -285,6 +290,7 @@ class BudgetsDomain {
       categories: [],
       currency: mainCurrency,
       amount: 0,
+      breakdown: '',
       isEditable: false,
     }
     monthSpendingLimits
@@ -313,6 +319,7 @@ class BudgetsDomain {
       color: spendingLimit.color,
       currency: spendingLimit.currency,
       amount: spendingLimit.amount,
+      breakdown: spendingLimit.breakdown,
       categories: spendingLimit.categories,
       transactions: [],
       spentAmount: 0,
