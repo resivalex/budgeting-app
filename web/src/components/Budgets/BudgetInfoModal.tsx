@@ -1,6 +1,11 @@
 import { useState } from 'react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faChevronDown, faChevronUp, faPencilAlt } from '@fortawesome/free-solid-svg-icons'
+import {
+  faChevronDown,
+  faChevronUp,
+  faListOl,
+  faPencilAlt,
+} from '@fortawesome/free-solid-svg-icons'
 import { formatFinancialAmount, convertCurrencyCodeToSymbol } from '@/utils'
 import { TransactionsContainer } from '@/components/Transactions'
 import { BudgetDTO } from './BudgetDTO'
@@ -22,12 +27,14 @@ export default function BudgetInfoModal({
 }: Props) {
   const [isExpanded, setIsExpanded] = useState(false)
   const [isEditing, setIsEditing] = useState(false)
+  const [isBreakdownShown, setIsBreakdownShown] = useState(false)
   const [newAmount, setNewAmount] = useState(budget.amount)
   const [newCurrency, setNewCurrency] = useState(budget.currency)
 
   if (!budget) return null
 
-  const { name, currency, amount, categories, transactions, spentAmount, isEditable } = budget
+  const { name, currency, amount, breakdown, categories, transactions, spentAmount, isEditable } =
+    budget
 
   let displayCategories = categories.join(', ')
   const initialDisplayCategoryLength = 2
@@ -119,6 +126,19 @@ export default function BudgetInfoModal({
           <p>
             Категории: <strong>{displayCategories}</strong> {toggleButton}
           </p>
+          {breakdown.trim() && (
+            <div className="mb-2">
+              <button
+                onClick={() => setIsBreakdownShown(!isBreakdownShown)}
+                aria-label="Разбивка бюджета"
+                title="Разбивка бюджета"
+              >
+                {/* @ts-ignore */}
+                <FontAwesomeIcon icon={faListOl} />
+              </button>
+              {isBreakdownShown && <div style={{ whiteSpace: 'pre-wrap' }}>{breakdown}</div>}
+            </div>
+          )}
           <div style={{ height: 300, display: 'flex' }}>
             <TransactionsContainer transactions={transactions} onRemove={onTransactionRemove} />
           </div>

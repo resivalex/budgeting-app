@@ -16,6 +16,10 @@ Spending is computed from bucket postings — see [Domain PRD](../../domain/PRD.
 - **"Другое" (Rest)**: Auto-generated, collects all transactions not assigned to any named budget
 - **"ОБЩИЙ" (Total)**: Auto-generated summary of spending across all named budgets; read-only
 
+### Budget Breakdown
+
+Each month limit carries a `breakdown` string justifying its amount — usually a numbered list of planned purchases that add up to it; may be empty. In the budget info modal, a list icon above the transactions expands the breakdown; the icon is hidden when the breakdown is empty. "ОБЩИЙ" and "Другое" have none.
+
 ### Progress Visualization
 
 - Multi-segment progress bar: spent / remaining / overdraft / profit — normalized to never exceed 100%

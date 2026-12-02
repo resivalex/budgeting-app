@@ -6,6 +6,7 @@ export type BudgetDTO = {
   color: string
   currency: string
   amount: number
+  breakdown: string
   categories: string[]
   transactions: TransactionDTO[]
   spentAmount: number
