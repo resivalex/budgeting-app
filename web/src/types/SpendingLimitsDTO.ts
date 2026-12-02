@@ -2,7 +2,7 @@ interface MonthSpendingLimit {
   date: string
   currency: string
   amount: number
-  breakdown: string // why this amount: usually a numbered list of planned purchases; may be ''
+  breakdown: string // free-text justification of the amount; may be ''
 }
 
 interface SpendingLimit {

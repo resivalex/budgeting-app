@@ -1,14 +1,18 @@
 import { useState } from 'react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import {
-  faChevronDown,
-  faChevronUp,
-  faListOl,
+  faClipboardList,
   faPencilAlt,
+  faReceipt,
+  faTags,
+  faWallet,
+  IconDefinition,
 } from '@fortawesome/free-solid-svg-icons'
 import { formatFinancialAmount, convertCurrencyCodeToSymbol } from '@/utils'
 import { TransactionsContainer } from '@/components/Transactions'
 import { BudgetDTO } from './BudgetDTO'
+
+type Section = 'transactions' | 'money' | 'categories' | 'plan'
 
 interface Props {
   budget: BudgetDTO
@@ -25,9 +29,8 @@ export default function BudgetInfoModal({
   onBudgetChange,
   availableCurrencies,
 }: Props) {
-  const [isExpanded, setIsExpanded] = useState(false)
   const [isEditing, setIsEditing] = useState(false)
-  const [isBreakdownShown, setIsBreakdownShown] = useState(false)
+  const [openSection, setOpenSection] = useState<Section>('transactions')
   const [newAmount, setNewAmount] = useState(budget.amount)
   const [newCurrency, setNewCurrency] = useState(budget.currency)
 
@@ -36,21 +39,13 @@ export default function BudgetInfoModal({
   const { name, currency, amount, breakdown, categories, transactions, spentAmount, isEditable } =
     budget
 
-  let displayCategories = categories.join(', ')
-  const initialDisplayCategoryLength = 2
-  if (categories.length > initialDisplayCategoryLength && !isExpanded) {
-    displayCategories =
-      categories.slice(0, initialDisplayCategoryLength).join(', ') +
-      ' и ещё ' +
-      (categories.length - initialDisplayCategoryLength) +
-      '...'
-  }
-  const toggleButton = categories.length > initialDisplayCategoryLength && (
-    <button onClick={() => setIsExpanded(!isExpanded)}>
-      {/* @ts-ignore */}
-      <FontAwesomeIcon icon={isExpanded ? faChevronUp : faChevronDown} />
-    </button>
-  )
+  const sections: { id: Section; icon: IconDefinition; title: string; isShown: boolean }[] = [
+    { id: 'transactions', icon: faReceipt, title: 'Транзакции', isShown: true },
+    { id: 'money', icon: faWallet, title: 'Потрачено и осталось', isShown: true },
+    { id: 'categories', icon: faTags, title: 'Категории', isShown: categories.length > 0 },
+    { id: 'plan', icon: faClipboardList, title: 'Разбивка по плану', isShown: !!breakdown.trim() },
+  ]
+  const symbol = convertCurrencyCodeToSymbol(currency)
 
   const handleAmountChange = () => {
     onBudgetChange(newAmount, newCurrency)
@@ -72,76 +67,97 @@ export default function BudgetInfoModal({
           <button className="delete" onClick={onClose} aria-label="close"></button>
         </header>
         <section className="modal-card-body">
-          <p>
-            Всего:{' '}
-            {isEditing ? (
-              <span>
-                <input
-                  type="number"
-                  value={newAmount}
-                  onChange={(e) => setNewAmount(Number(e.target.value))}
-                  style={{ width: '100px', marginRight: '5px' }}
-                />
-                <select
-                  value={newCurrency}
-                  onChange={(e) => setNewCurrency(e.target.value)}
-                  style={{ marginRight: '5px' }}
-                >
-                  {availableCurrencies.map((currencyOption) => (
-                    <option key={currencyOption.value} value={currencyOption.value}>
-                      {currencyOption.label}
-                    </option>
-                  ))}
-                </select>
-                <button onClick={handleAmountChange} style={{ marginRight: '5px' }}>
-                  ✓
-                </button>
-                <button onClick={handleCancelEdit}>✕</button>
-              </span>
-            ) : (
-              <strong>
-                {formatFinancialAmount(amount, 2)} {convertCurrencyCodeToSymbol(currency)}{' '}
-                {isEditable && (
-                  <button onClick={() => setIsEditing(true)}>
-                    {/* @ts-ignore */}
-                    <FontAwesomeIcon icon={faPencilAlt} />
+          <div
+            className="is-flex is-flex-wrap-wrap is-justify-content-space-between is-align-items-center mb-2"
+            style={{ gap: '0.5rem' }}
+          >
+            <span>
+              Всего:{' '}
+              {isEditing ? (
+                <span>
+                  <input
+                    type="number"
+                    value={newAmount}
+                    onChange={(e) => setNewAmount(Number(e.target.value))}
+                    style={{ width: '100px', marginRight: '5px' }}
+                  />
+                  <select
+                    value={newCurrency}
+                    onChange={(e) => setNewCurrency(e.target.value)}
+                    style={{ marginRight: '5px' }}
+                  >
+                    {availableCurrencies.map((currencyOption) => (
+                      <option key={currencyOption.value} value={currencyOption.value}>
+                        {currencyOption.label}
+                      </option>
+                    ))}
+                  </select>
+                  <button onClick={handleAmountChange} style={{ marginRight: '5px' }}>
+                    ✓
                   </button>
-                )}
-              </strong>
-            )}
-          </p>
-          <p>
-            Потрачено:{' '}
-            <strong>
-              {formatFinancialAmount(spentAmount, 2)} {convertCurrencyCodeToSymbol(currency)}
-            </strong>
-          </p>
-          <p>
-            Осталось:{' '}
-            <strong>
-              {formatFinancialAmount(amount - spentAmount, 2)}{' '}
-              {convertCurrencyCodeToSymbol(currency)}
-            </strong>
-          </p>
-          <p>
-            Категории: <strong>{displayCategories}</strong> {toggleButton}
-          </p>
-          {breakdown.trim() && (
+                  <button onClick={handleCancelEdit}>✕</button>
+                </span>
+              ) : (
+                <strong>
+                  {formatFinancialAmount(amount, 2)} {symbol}{' '}
+                  {isEditable && (
+                    <button
+                      onClick={() => setIsEditing(true)}
+                      aria-label="Изменить сумму"
+                      title="Изменить сумму"
+                    >
+                      {/* @ts-ignore */}
+                      <FontAwesomeIcon icon={faPencilAlt} />
+                    </button>
+                  )}
+                </strong>
+              )}
+            </span>
+            <div className="buttons has-addons mb-0">
+              {sections
+                .filter((section) => section.isShown)
+                .map((section) => (
+                  <button
+                    key={section.id}
+                    className={`button is-small mb-0 ${openSection === section.id ? 'is-info is-selected' : ''}`}
+                    onClick={() => setOpenSection(section.id)}
+                    aria-label={section.title}
+                    aria-pressed={openSection === section.id}
+                    title={section.title}
+                  >
+                    {/* @ts-ignore */}
+                    <FontAwesomeIcon icon={section.icon} />
+                  </button>
+                ))}
+            </div>
+          </div>
+          {openSection === 'money' && (
             <div className="mb-2">
-              <button
-                onClick={() => setIsBreakdownShown(!isBreakdownShown)}
-                aria-label="Разбивка бюджета"
-                title="Разбивка бюджета"
-              >
-                {/* @ts-ignore */}
-                <FontAwesomeIcon icon={faListOl} />
-              </button>
-              {isBreakdownShown && <div style={{ whiteSpace: 'pre-wrap' }}>{breakdown}</div>}
+              <div>
+                Потрачено:{' '}
+                <strong>
+                  {formatFinancialAmount(spentAmount, 2)} {symbol}
+                </strong>
+              </div>
+              <div>
+                Осталось:{' '}
+                <strong>
+                  {formatFinancialAmount(amount - spentAmount, 2)} {symbol}
+                </strong>
+              </div>
             </div>
           )}
-          <div style={{ height: 300, display: 'flex' }}>
-            <TransactionsContainer transactions={transactions} onRemove={onTransactionRemove} />
-          </div>
+          {openSection === 'categories' && <div className="mb-2">{categories.join(', ')}</div>}
+          {openSection === 'plan' && (
+            <div className="mb-2" style={{ whiteSpace: 'pre-wrap' }}>
+              {breakdown}
+            </div>
+          )}
+          {openSection === 'transactions' && (
+            <div style={{ height: 300, display: 'flex' }}>
+              <TransactionsContainer transactions={transactions} onRemove={onTransactionRemove} />
+            </div>
+          )}
         </section>
       </div>
     </div>

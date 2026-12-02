@@ -18,7 +18,11 @@ Spending is computed from bucket postings — see [Domain PRD](../../domain/PRD.
 
 ### Budget Breakdown
 
-Each month limit carries a `breakdown` string justifying its amount — usually a numbered list of planned purchases that add up to it; may be empty. In the budget info modal, a list icon above the transactions expands the breakdown; the icon is hidden when the breakdown is empty. "ОБЩИЙ" and "Другое" have none.
+Each month limit carries a `breakdown` string — free text justifying its amount; may be empty. "ОБЩИЙ" and "Другое" have none.
+
+### Budget Info Modal
+
+Opened by long press on a budget. It shows the total, editable with the pencil, and four icon tabs of one style, with exactly one open: transactions (receipt; the default), spent and remaining (wallet), categories (tags; hidden when there are none) and the plan breakdown (clipboard; hidden when empty).
 
 ### Progress Visualization
 
