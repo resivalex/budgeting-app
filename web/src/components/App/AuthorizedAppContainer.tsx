@@ -1,4 +1,4 @@
-import { useCallback, useState, useMemo } from 'react'
+import { useState, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import App from './App'
 import RenderErrorBoundary from './RenderErrorBoundary'
@@ -8,8 +8,8 @@ import { useTransactionsDomain, useSyncDomain, useSettingsDomain } from '@/hooks
 import { AuthDomain } from '@/domain'
 import { deriveAccount } from '@/utils'
 import { v4 as uuidv4 } from 'uuid'
-import { useAtomValue } from 'jotai'
-import { externalAccountIdsAtom } from '@/state'
+import { useAtom, useAtomValue } from 'jotai'
+import { externalAccountIdsAtom, reviewTransactionsAtom } from '@/state'
 
 const instanceId = uuidv4()
 
@@ -19,6 +19,8 @@ type SyncProps = {
   addDbTransaction: (t: TransactionDTO) => Promise<void>
   replaceDbTransaction: (t: TransactionDTO) => Promise<void>
   removeDbTransaction: (id: string) => Promise<void>
+  approveReviewTransaction: (id: string) => Promise<TransactionDTO>
+  rejectReviewTransaction: (id: string) => Promise<void>
   onLogout: () => void
   onNotify: (text: string) => void
 }
@@ -41,6 +43,8 @@ function AppWithTransactions({
   addDbTransaction,
   replaceDbTransaction,
   removeDbTransaction,
+  approveReviewTransaction,
+  rejectReviewTransaction,
   onLogout,
   onNotify,
 }: {
@@ -59,6 +63,7 @@ function AppWithTransactions({
 } & SyncProps) {
   const navigate = useNavigate()
   const externalAccountIds = useAtomValue(externalAccountIdsAtom)
+  const [reviewTransactions, setReviewTransactions] = useAtom(reviewTransactionsAtom)
 
   const {
     transactions,
@@ -93,9 +98,25 @@ function AppWithTransactions({
     onNotify('Запись удалена')
   }
 
+  async function approveReview(id: string) {
+    const approved = await approveReviewTransaction(id)
+    await addLocalTransaction(approved)
+    setReviewTransactions(reviewTransactions.filter((t) => t._id !== id))
+    onNotify('Запись подтверждена')
+  }
+
+  async function rejectReview(id: string) {
+    await rejectReviewTransaction(id)
+    setReviewTransactions(reviewTransactions.filter((t) => t._id !== id))
+    onNotify('Запись отклонена')
+  }
+
   return (
     <App
       transactions={transactions}
+      reviewTransactions={reviewTransactions}
+      onApproveReview={approveReview}
+      onRejectReview={rejectReview}
       transactionAggregations={transactionsAggregations}
       filterAccountName={filterAccountName}
       filterPayee={filterPayee}
@@ -138,8 +159,10 @@ export default function AuthorizedAppContainer() {
     addDbTransaction,
     replaceDbTransaction,
     removeDbTransaction,
+    approveReviewTransaction,
+    rejectReviewTransaction,
     forceRefresh,
-  } = useSyncDomain(backendService, dbService, instanceId)
+  } = useSyncDomain(backendService, dbService, instanceId, refreshSettings)
 
   const [lastNotificationText, setLastNotificationText] = useState('')
 
@@ -147,13 +170,8 @@ export default function AuthorizedAppContainer() {
     authDomain.logout()
   }
 
-  const refreshAllData = useCallback(async () => {
-    await forceRefresh()
-    await refreshSettings()
-  }, [forceRefresh, refreshSettings])
-
   return (
-    <RenderErrorBoundary onForceRefresh={refreshAllData}>
+    <RenderErrorBoundary onForceRefresh={forceRefresh}>
       <AppWithTransactions
         filterAccountName={filterAccountName}
         filterPayee={filterPayee}
@@ -173,6 +191,8 @@ export default function AuthorizedAppContainer() {
         addDbTransaction={addDbTransaction}
         replaceDbTransaction={replaceDbTransaction}
         removeDbTransaction={removeDbTransaction}
+        approveReviewTransaction={approveReviewTransaction}
+        rejectReviewTransaction={rejectReviewTransaction}
         onNotify={setLastNotificationText}
       />
     </RenderErrorBoundary>
