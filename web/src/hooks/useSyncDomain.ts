@@ -1,6 +1,6 @@
 import { useEffect, useCallback, useMemo, useRef, useState } from 'react'
 import { useAtom } from 'jotai'
-import { syncStatusAtom, transactionsAtom } from '@/state'
+import { syncStatusAtom, transactionsAtom, reviewTransactionsAtom } from '@/state'
 import { SyncDomain } from '@/domain'
 import { BackendService, DbService, StorageService } from '@/services'
 import { TransactionDTO } from '@/types'
@@ -13,9 +13,11 @@ export function useSyncDomain(
   backendService: BackendService,
   dbService: DbService,
   instanceId: string,
+  onSettingsReload: () => Promise<void>,
 ) {
   const [syncStatus, setSyncStatus] = useAtom(syncStatusAtom)
   const [, setTransactions] = useAtom(transactionsAtom)
+  const [, setReviewTransactions] = useAtom(reviewTransactionsAtom)
   const [loadingCount, setLoadingCount] = useState(0)
   const isLoading = loadingCount > 0
 
@@ -35,6 +37,13 @@ export function useSyncDomain(
     [setTransactions],
   )
 
+  const onReviewTransactionsLoaded = useCallback(
+    (transactions: TransactionDTO[]) => {
+      setReviewTransactions(transactions)
+    },
+    [setReviewTransactions],
+  )
+
   const onLoadingChange = useCallback((loading: boolean) => {
     setLoadingCount((c) => (loading ? c + 1 : Math.max(0, c - 1)))
   }, [])
@@ -44,7 +53,9 @@ export function useSyncDomain(
       new SyncDomain(backendService, dbService, storageService, {
         onOfflineChange,
         onTransactionsLoaded,
+        onReviewTransactionsLoaded,
         onLoadingChange,
+        onSettingsReload,
       }),
     [
       backendService,
@@ -52,7 +63,9 @@ export function useSyncDomain(
       storageService,
       onOfflineChange,
       onTransactionsLoaded,
+      onReviewTransactionsLoaded,
       onLoadingChange,
+      onSettingsReload,
     ],
   )
 
@@ -119,6 +132,16 @@ export function useSyncDomain(
     [syncDomain],
   )
 
+  const approveReviewTransaction = useCallback(
+    (id: string) => syncDomain.approveReviewTransaction(id),
+    [syncDomain],
+  )
+
+  const rejectReviewTransaction = useCallback(
+    (id: string) => syncDomain.rejectReviewTransaction(id),
+    [syncDomain],
+  )
+
   const forceRefresh = useCallback(async () => {
     await syncDomain.forceRefresh()
   }, [syncDomain])
@@ -129,6 +152,8 @@ export function useSyncDomain(
     addDbTransaction,
     replaceDbTransaction,
     removeDbTransaction,
+    approveReviewTransaction,
+    rejectReviewTransaction,
     forceRefresh,
   }
 }

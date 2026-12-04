@@ -11,6 +11,7 @@ import { BucketsContainer } from '../Buckets'
 import { TransactionDTO, TransactionsAggregations } from '@/types'
 import { appVersion } from '@/version'
 import { TransactionsPageContainer } from '../Transactions'
+import { ReviewPage } from '../Review'
 import OfflineOverlay from './OfflineOverlay'
 import ColoredAccountSelect from './ColoredAccountSelect'
 
@@ -29,6 +30,9 @@ type FullAccountSelectType = FC<{
 
 export default function App({
   transactions,
+  reviewTransactions,
+  onApproveReview,
+  onRejectReview,
   transactionAggregations,
   filterAccountName,
   filterPayee,
@@ -50,6 +54,9 @@ export default function App({
   onDismissNotification,
 }: {
   transactions: TransactionDTO[]
+  reviewTransactions: TransactionDTO[]
+  onApproveReview: (id: string) => Promise<void>
+  onRejectReview: (id: string) => Promise<void>
   transactionAggregations: TransactionsAggregations
   filterAccountName: string
   filterPayee: string
@@ -182,6 +189,16 @@ export default function App({
               }
             />
             <Route path="/buckets" element={<BucketsContainer />} />
+            <Route
+              path="/review"
+              element={
+                <ReviewPage
+                  transactions={reviewTransactions}
+                  onApprove={onApproveReview}
+                  onReject={onRejectReview}
+                />
+              }
+            />
             <Route
               path="/add"
               element={

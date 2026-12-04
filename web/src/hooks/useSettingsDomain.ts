@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
 import { useSetAtom } from 'jotai'
 import {
   categoryExpansionsAtom,
@@ -36,10 +36,6 @@ export function useSettingsDomain(dbService: DbService) {
     setCurrencyConfigs,
     setBuckets,
   ])
-
-  useEffect(() => {
-    void refreshSettings()
-  }, [refreshSettings])
 
   return { refreshSettings }
 }

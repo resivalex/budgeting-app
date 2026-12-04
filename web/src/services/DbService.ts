@@ -50,13 +50,30 @@ export default class DbService {
     await this.localDB.remove(doc)
   }
 
-  async readAllTransactions(): Promise<TransactionDTO[]> {
+  private async readByPrefix(prefix: string): Promise<TransactionDTO[]> {
     const result = await this.localDB.allDocs({
       include_docs: true,
-      startkey: 'tx:',
-      endkey: 'tx:\uffff',
+      startkey: prefix,
+      endkey: prefix + '\uffff',
     })
     return result.rows.map((row: any) => row.doc as TransactionDTO)
+  }
+
+  async readAllTransactions(): Promise<TransactionDTO[]> {
+    return this.readByPrefix('tx:')
+  }
+
+  // Drafts added by an assistant: same doc shape, `review:<uuid>` id, not counted anywhere.
+  async readReviewTransactions(): Promise<TransactionDTO[]> {
+    return this.readByPrefix('review:')
+  }
+
+  async approveReviewTransaction(id: string): Promise<TransactionDTO> {
+    const { _rev, ...fields } = await this.localDB.get(id)
+    const approved = { ...fields, _id: 'tx:' + id.slice('review:'.length) }
+    await this.localDB.put(approved)
+    await this.localDB.remove({ _id: id, _rev })
+    return approved as TransactionDTO
   }
 
   async getCategoryExpansions(): Promise<CategoryExpansionsDTO> {

@@ -1,3 +1,4 @@
+import { ReactNode } from 'react'
 import Measure from 'react-measure'
 import { convertToLocaleTime, deriveTransactionType, deriveBucketId } from '@/utils'
 import { useLongPress, LongPressDetectEvents } from 'use-long-press'
@@ -16,6 +17,7 @@ interface Props {
   hasDateHeader?: boolean
   onDimensionsChange: any
   onLongPress: () => void
+  footer?: ReactNode
 }
 
 export default function TransactionTile({
@@ -23,6 +25,7 @@ export default function TransactionTile({
   hasDateHeader,
   onDimensionsChange,
   onLongPress,
+  footer,
 }: Props) {
   const resolveAccountName = useAccountNameResolver()
   const resolveBucketName = useBucketNameResolver()
@@ -77,6 +80,7 @@ export default function TransactionTile({
                 bucketTo={t.bucket_to ? resolveBucketName(t.bucket_to) : ''}
               />
             </div>
+            {footer}
           </div>
         )
       }}

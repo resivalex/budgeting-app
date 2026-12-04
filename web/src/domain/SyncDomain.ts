@@ -4,7 +4,10 @@ import { BackendService, DbService, StorageService } from '@/services'
 export interface SyncCallbacks {
   onOfflineChange: (isOffline: boolean) => void
   onTransactionsLoaded: (transactions: TransactionDTO[]) => void
+  onReviewTransactionsLoaded: (transactions: TransactionDTO[]) => void
   onLoadingChange: (isLoading: boolean) => void
+  // Settings live in the same db, so whatever a pull brings may include them.
+  onSettingsReload: () => Promise<void>
 }
 
 class SyncDomain {
@@ -29,8 +32,10 @@ class SyncDomain {
   }
 
   async pullFromLocalDb(): Promise<void> {
+    await this.callbacks.onSettingsReload()
     const transactions = await this.dbService.readAllTransactions()
     this.callbacks.onTransactionsLoaded(transactions)
+    this.callbacks.onReviewTransactionsLoaded(await this.dbService.readReviewTransactions())
   }
 
   async syncWithRemote(): Promise<void> {
@@ -95,6 +100,16 @@ class SyncDomain {
   async deleteTransaction(transactionId: string): Promise<void> {
     await this.dbService.removeTransaction(transactionId)
     void this.pushToRemote()
+  }
+
+  async approveReviewTransaction(id: string): Promise<TransactionDTO> {
+    const approved = await this.dbService.approveReviewTransaction(id)
+    void this.pushToRemote()
+    return approved
+  }
+
+  async rejectReviewTransaction(id: string): Promise<void> {
+    await this.deleteTransaction(id)
   }
 
   async forceRefresh(): Promise<void> {

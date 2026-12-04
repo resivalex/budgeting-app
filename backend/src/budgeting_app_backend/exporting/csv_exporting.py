@@ -27,7 +27,7 @@ class CsvExporting:
         bucket_id_to_name = _load_bucket_id_to_name_map(db)
         transactions = [
             doc["doc"] for doc in db.all()
-            if doc["doc"].get("kind") == "transaction"
+            if doc["doc"].get("kind") == "transaction" and doc["doc"]["_id"].startswith("tx:")  # skip review: drafts
         ]
         return _to_csv(transactions, account_id_to_name, bucket_id_to_name)
 

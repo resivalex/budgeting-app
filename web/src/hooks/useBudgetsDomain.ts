@@ -18,12 +18,11 @@ interface UseBudgetsDomainReturn {
   currencyWeights: CurrencyWeight[]
   setSelectedMonth: (month: string) => void
   updateBudgetItem: (bucketId: string, currency: string, amount: number) => Promise<void>
-  refreshSpendingLimits: () => Promise<void>
 }
 
 export function useBudgetsDomain(dbService: DbService): UseBudgetsDomainReturn {
   const [spendingLimits, setSpendingLimits] = useAtom(spendingLimitsAtom)
-  const [currencyConfigs, setCurrencyConfigs] = useAtom(currencyConfigsAtom)
+  const currencyConfigs = useAtomValue(currencyConfigsAtom)
   const transactions = useAtomValue(transactionsAtom)
   const buckets = useAtomValue(bucketsAtom)
   const [selectedMonth, setSelectedMonth] = useState<string>('')
@@ -80,15 +79,6 @@ export function useBudgetsDomain(dbService: DbService): UseBudgetsDomainReturn {
       .sort((a, b) => b.weight - a.weight)
   }, [currencyConfigs, selectedMonth])
 
-  const refreshSpendingLimits = useCallback(async () => {
-    const [limits, currencyConfigsData] = await Promise.all([
-      budgetsDomain.loadSpendingLimits(),
-      budgetsDomain.loadCurrencyConfigs(),
-    ])
-    setSpendingLimits(limits)
-    setCurrencyConfigs(currencyConfigsData)
-  }, [budgetsDomain, setSpendingLimits, setCurrencyConfigs])
-
   const updateBudgetItem = useCallback(
     async (bucketId: string, currency: string, amount: number) => {
       const updated = await budgetsDomain.updateBudgetItem(
@@ -102,10 +92,6 @@ export function useBudgetsDomain(dbService: DbService): UseBudgetsDomainReturn {
     [budgetsDomain, selectedMonth, setSpendingLimits],
   )
 
-  useEffect(() => {
-    void refreshSpendingLimits()
-  }, [refreshSpendingLimits])
-
   return {
     budgets,
     availableMonths,
@@ -115,6 +101,5 @@ export function useBudgetsDomain(dbService: DbService): UseBudgetsDomainReturn {
     currencyWeights,
     setSelectedMonth,
     updateBudgetItem,
-    refreshSpendingLimits,
   }
 }

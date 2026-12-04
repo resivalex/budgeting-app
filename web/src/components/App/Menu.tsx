@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import classNames from 'classnames'
+import { useAtomValue } from 'jotai'
+import { reviewTransactionsAtom } from '@/state'
 
 interface Props {
   handleLogout: () => void
@@ -12,6 +14,7 @@ const Menu: React.FC<Props> = ({ handleLogout, appVersion }) => {
   const menuRef: any = useRef(null)
   const burgerRef: any = useRef(null)
   const location = useLocation()
+  const reviewCount = useAtomValue(reviewTransactionsAtom).length
 
   function toggleMenu() {
     setIsMenuActive(!isMenuActive)
@@ -99,6 +102,16 @@ const Menu: React.FC<Props> = ({ handleLogout, appVersion }) => {
             replace
           >
             Назначения
+          </Link>
+          <Link
+            to="/review"
+            className={classNames('navbar-item', {
+              'has-background-white-bis': location.pathname === '/review',
+            })}
+            onClick={toggleMenu}
+            replace
+          >
+            На проверку{reviewCount > 0 && ` (${reviewCount})`}
           </Link>
           <Link
             to="/add"
