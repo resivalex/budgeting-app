@@ -8,6 +8,8 @@ import Payee from './Payee'
 import Comment from './Comment'
 import Datetime from './Datetime'
 import SaveButton from './SaveButton'
+import Parts from './Parts'
+export type { PartDraft } from './Parts'
 
 export {
   Type,
@@ -20,4 +22,5 @@ export {
   Comment,
   Datetime,
   SaveButton,
+  Parts,
 }

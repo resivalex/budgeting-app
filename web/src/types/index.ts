@@ -1,4 +1,4 @@
-import { TransactionDTO } from './TransactionDTO'
+import { TransactionDTO, ReallocationDTO } from './TransactionDTO'
 import { AccountDetailsDTO } from './AccountDetailsDTO'
 import { SpendingLimitsDTO } from './SpendingLimitsDTO'
 import { CurrencyConfigsDTO } from './CurrencyConfigsDTO'
@@ -11,6 +11,7 @@ import { BucketsDTO, BucketDTO } from './BucketsDTO'
 
 export type {
   TransactionDTO,
+  ReallocationDTO,
   AccountDetailsDTO,
   SpendingLimitsDTO,
   CurrencyConfigsDTO,

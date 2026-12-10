@@ -40,7 +40,9 @@ export default class DbService {
 
   async replaceTransaction(transaction: TransactionDTO) {
     const doc = await this.localDB.get(transaction._id)
-    const updatedDoc = { ...doc, ...transaction, kind: 'transaction' }
+    const updatedDoc: any = { ...doc, ...transaction, kind: 'transaction' }
+    // The merge would keep reallocations that the edit removed.
+    if (!transaction.reallocations) delete updatedDoc.reallocations
 
     await this.localDB.put(updatedDoc)
   }

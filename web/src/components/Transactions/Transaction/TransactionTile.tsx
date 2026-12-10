@@ -1,11 +1,18 @@
 import { ReactNode } from 'react'
 import Measure from 'react-measure'
-import { convertToLocaleTime, deriveTransactionType, deriveBucketId } from '@/utils'
+import {
+  convertToLocaleTime,
+  deriveTransactionType,
+  deriveBucketId,
+  getMainPartAmount,
+  describeReallocation,
+} from '@/utils'
 import { useLongPress, LongPressDetectEvents } from 'use-long-press'
 import dayjs from 'dayjs'
 import ruLocale from 'dayjs/locale/ru'
 import { TransactionDTO } from '@/types'
-import TransactionContent from './TransactionContent'
+import { TransactionType } from '@/utils'
+import TransactionContent, { PartRow } from './TransactionContent'
 import { useAccountNameResolver, useBucketNameResolver } from '@/hooks'
 import { useAtomValue } from 'jotai'
 import { externalAccountIdsAtom } from '@/state'
@@ -54,6 +61,8 @@ export default function TransactionTile({
         const currentDate = dayjs(datetimeString)
 
         const formattedDate = currentDate.format('D MMMM YYYY, dddd')
+        const type = deriveTransactionType(t, externalAccountIds)
+        const parts = buildPartRows(t, type, resolveBucketName)
         return (
           <div ref={measureRef}>
             {hasDateHeader && (
@@ -66,7 +75,7 @@ export default function TransactionTile({
                 category={t.category}
                 payee={t.counterparty}
                 comment={t.comment}
-                type={deriveTransactionType(t, externalAccountIds)}
+                type={type}
                 amount={t.amount}
                 currency={t.currency}
                 localTime={datetimeString.split(' ')[1]}
@@ -78,6 +87,7 @@ export default function TransactionTile({
                 accountTo={resolveAccountName(t.account_to)}
                 bucketFrom={t.bucket_from ? resolveBucketName(t.bucket_from) : ''}
                 bucketTo={t.bucket_to ? resolveBucketName(t.bucket_to) : ''}
+                parts={parts}
               />
             </div>
             {footer}
@@ -86,4 +96,42 @@ export default function TransactionTile({
       }}
     </Measure>
   )
+}
+
+// Main part (what is left on the main budget) first, then one row per reallocation.
+export function buildPartRows(
+  t: TransactionDTO,
+  type: TransactionType,
+  resolveBucketName: (id: string) => string,
+): PartRow[] {
+  const reallocations = t.reallocations ?? []
+  if (reallocations.length === 0) return []
+  if (type !== 'expense' && type !== 'income') {
+    return reallocations.map((r) => ({
+      label: `${resolveBucketName(r.bucket_from)} → ${resolveBucketName(r.bucket_to)}`,
+      detail: '',
+      category: r.category,
+      comment: r.comment,
+      amount: parseFloat(r.amount),
+    }))
+  }
+  return [
+    {
+      label: resolveBucketName(type === 'expense' ? t.bucket_to : t.bucket_from),
+      detail: '',
+      category: t.category,
+      comment: t.comment,
+      amount: getMainPartAmount(t, type),
+    },
+    ...reallocations.map((r) => {
+      const { bucketId, insteadOf } = describeReallocation(t, r, type)
+      return {
+        label: resolveBucketName(bucketId),
+        detail: insteadOf ? `вместо ${resolveBucketName(insteadOf)}` : '',
+        category: r.category,
+        comment: r.comment,
+        amount: parseFloat(r.amount),
+      }
+    }),
+  ]
 }

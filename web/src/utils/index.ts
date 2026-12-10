@@ -8,6 +8,8 @@ import {
   deriveAccount,
   derivePayee,
   deriveBucketId,
+  getMainPartAmount,
+  describeReallocation,
 } from './transaction-utils'
 export type { TransactionType } from './transaction-utils'
 
@@ -24,4 +26,6 @@ export {
   deriveAccount,
   derivePayee,
   deriveBucketId,
+  getMainPartAmount,
+  describeReallocation,
 }

@@ -1,5 +1,6 @@
 import {
   TransactionDTO,
+  ReallocationDTO,
   CategoryExpansionsDTO,
   ColoredAccountDetailsDTO,
   SpendingLimitsDTO,
@@ -128,9 +129,25 @@ class TransactionFormDomain {
     accountTo: string
     bucketFrom: string
     bucketTo: string
+    // '' in from/to stands for the main budget (expense: bucketTo, income: bucketFrom)
+    parts: { from: string; to: string; amount: string; category: string; comment: string }[]
   }): TransactionDTO {
     const { type } = params
     const externalAccount = `external_${params.currency.toLowerCase()}`
+    const main =
+      type === 'expense'
+        ? params.bucketTo || 'default'
+        : type === 'income'
+          ? params.bucketFrom || 'default'
+          : 'default'
+    const reallocations: ReallocationDTO[] = params.parts.map((p) => ({
+      bucket_from: p.from || main,
+      bucket_to: p.to || main,
+      amount: (parseFloat(p.amount) || 0).toFixed(2),
+      category: p.category,
+      comment: p.comment,
+    }))
+    const withReallocations = reallocations.length > 0 ? { reallocations } : {}
 
     if (type === 'custom') {
       return {
@@ -146,6 +163,7 @@ class TransactionFormDomain {
         bucket_from: params.bucketFrom || 'default',
         bucket_to: params.bucketTo || 'default',
         kind: 'transaction',
+        ...withReallocations,
       }
     }
 
@@ -162,6 +180,7 @@ class TransactionFormDomain {
       bucket_from: params.bucketFrom || 'default',
       bucket_to: params.bucketTo || 'default',
       kind: 'transaction',
+      ...withReallocations,
     }
   }
 
