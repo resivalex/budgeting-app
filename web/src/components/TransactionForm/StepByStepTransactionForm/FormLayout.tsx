@@ -120,6 +120,7 @@ function FormLayout({
   BucketToStep,
   CommentStep,
   DatetimeStep,
+  PartsSection,
   SaveButton,
 }: {
   type: TransactionType | ''
@@ -136,6 +137,7 @@ function FormLayout({
   BucketToStep: (props: BucketToStepProps) => React.ReactNode
   CommentStep: (props: CommentStepProps) => React.ReactNode
   DatetimeStep: (props: DatetimeStepProps) => React.ReactNode
+  PartsSection: React.ReactNode
   SaveButton: (props: SaveButtonProps) => React.ReactNode
 }) {
   const [currentStep, setCurrentStep] = useState(amountStep)
@@ -267,6 +269,7 @@ function FormLayout({
         onComplete: () => setCurrentStep(datetimeStep),
         onCollapse: collapseStep,
       })}
+      {type !== '' && PartsSection}
       {DatetimeStep({
         isExpanded: currentStep === datetimeStep,
         onExpand: () => setCurrentStep(datetimeStep),

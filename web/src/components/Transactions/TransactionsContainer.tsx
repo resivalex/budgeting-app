@@ -18,7 +18,7 @@ export default function TransactionsContainer({
 
   const focusedTransaction = useMemo(
     () => transactions.find((transaction) => transaction._id === focusedTransactionId),
-    [transactions, focusedTransactionId]
+    [transactions, focusedTransactionId],
   )
 
   const handleEdit = (id: string) => {

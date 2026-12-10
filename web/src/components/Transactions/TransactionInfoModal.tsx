@@ -13,6 +13,7 @@ import { faEdit, faTrash } from '@fortawesome/free-solid-svg-icons'
 import { useAccountNameResolver, useBucketNameResolver } from '@/hooks'
 import { useAtomValue } from 'jotai'
 import { externalAccountIdsAtom } from '@/state'
+import { buildPartRows } from './Transaction/TransactionTile'
 
 interface Props {
   transaction: TransactionDTO
@@ -32,6 +33,7 @@ export default function TransactionInfoModal({ transaction, onClose, onRemove, o
   const type = deriveTransactionType(transaction, externalAccountIds)
   const accountId = deriveAccount(transaction, externalAccountIds)
   const bucketId = deriveBucketId(transaction, externalAccountIds)
+  const parts = buildPartRows(transaction, type, resolveBucketName)
 
   const datetimeString = convertToLocaleTime(datetime)
   const accountName = resolveAccountName(accountId)
@@ -111,6 +113,22 @@ export default function TransactionInfoModal({ transaction, onClose, onRemove, o
           <p>
             <strong>Комментарий:</strong> {comment}
           </p>
+          {parts.length > 0 && (
+            <>
+              <p className="mt-3">
+                <strong>Части:</strong>
+              </p>
+              {parts.map((part, index) => (
+                <p key={index}>
+                  {part.label}
+                  {part.detail && <span className="has-text-grey"> · {part.detail}</span>}:{' '}
+                  {formatFinancialAmount(part.amount, 2)} {convertCurrencyCodeToSymbol(currency)}
+                  {part.category && <span className="has-text-grey"> · {part.category}</span>}
+                  {part.comment && <span> · {part.comment}</span>}
+                </p>
+              ))}
+            </>
+          )}
         </section>
         <footer className="modal-card-foot">
           <button className="button is-info" onClick={() => onEdit(transaction._id)}>

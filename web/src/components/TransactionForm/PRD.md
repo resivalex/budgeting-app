@@ -33,6 +33,7 @@ Supports income, expense, transfer, and custom types. For transaction type deriv
 ## Value Preservation on Type Switch
 
 Switching transaction type preserves the primary account and active bucket while resetting hidden fields:
+
 - Primary account maps to `accountTo` for income, `accountFrom` for expense/transfer — if the new primary field is empty, the value moves from the old primary
 - Active bucket moves between `bucketFrom` (income) and `bucketTo` (expense) on income↔expense switches
 - Hidden account fields reset to `''`, hidden bucket fields reset to `'default'`

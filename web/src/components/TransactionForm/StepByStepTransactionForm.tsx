@@ -12,6 +12,8 @@ import {
   Comment,
   Datetime,
   SaveButton,
+  Parts,
+  PartDraft,
 } from './FormInputs'
 import FormLayout, {
   AmountStepProps,
@@ -69,6 +71,9 @@ function StepByStepTransactionForm({
   onBucketFromChange,
   onBucketToChange,
   allBucketOptions,
+  parts,
+  mainPartAmount,
+  onPartsChange,
 }: {
   // Functional components
   AccountSelect: FC<{
@@ -95,6 +100,8 @@ function StepByStepTransactionForm({
   payees: string[]
   comments: string[]
   allBucketOptions: SelectOption[]
+  parts: PartDraft[]
+  mainPartAmount: number | null
 
   onTypeChange: (type: TransactionType) => void
   onCurrencyChange: (currency: string) => void
@@ -107,6 +114,7 @@ function StepByStepTransactionForm({
   onAccountToChange: (accountTo: string) => void
   onBucketFromChange: (bucketFrom: string) => void
   onBucketToChange: (bucketTo: string) => void
+  onPartsChange: (parts: PartDraft[]) => void
 
   // Save event
   isValid: boolean
@@ -340,6 +348,20 @@ function StepByStepTransactionForm({
       BucketToStep={BucketToStep}
       CommentStep={CommentStep}
       DatetimeStep={DatetimeStep}
+      PartsSection={
+        type !== '' && (
+          <Parts
+            type={type}
+            parts={parts}
+            mainPartAmount={mainPartAmount}
+            currency={currency}
+            budgetOptions={budgetNameOptions}
+            allBucketOptions={allBucketOptions}
+            categoryOptions={categoryOptions}
+            onChange={onPartsChange}
+          />
+        )
+      }
       SaveButton={SaveButtonWrapper}
     />
   )

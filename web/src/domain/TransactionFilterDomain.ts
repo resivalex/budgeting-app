@@ -69,7 +69,10 @@ class TransactionFilterDomain {
       return true
     }
 
-    return transaction.category === filterCategory
+    return (
+      transaction.category === filterCategory ||
+      (transaction.reallocations ?? []).some((r) => r.category === filterCategory)
+    )
   }
 
   private matchesBucketIdFilter(transaction: TransactionDTO, filterBucketId: string): boolean {
@@ -77,7 +80,9 @@ class TransactionFilterDomain {
       return true
     }
 
-    return transaction.bucket_from === filterBucketId || transaction.bucket_to === filterBucketId
+    return [transaction, ...(transaction.reallocations ?? [])].some(
+      (part) => part.bucket_from === filterBucketId || part.bucket_to === filterBucketId,
+    )
   }
 
   private matchesCommentFilter(transaction: TransactionDTO, filterComment: string): boolean {

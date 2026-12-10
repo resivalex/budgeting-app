@@ -15,9 +15,11 @@ import {
   convertToLocaleTime,
   convertToUtcTime,
   deriveTransactionType,
+  getMainPartAmount,
   TransactionType,
 } from '@/utils'
 import StepByStepTransactionForm from './StepByStepTransactionForm'
+import { PartDraft } from './FormInputs'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useTransactionFormDomain } from '@/hooks'
 import { useAtomValue } from 'jotai'
@@ -46,6 +48,7 @@ export default function TransactionFormContainer({
   const [accountTo, setAccountTo] = useState('')
   const [bucketFrom, setBucketFrom] = useState('default')
   const [bucketTo, setBucketTo] = useState('default')
+  const [parts, setParts] = useState<PartDraft[]>([])
 
   const externalAccountIds = useAtomValue(externalAccountIdsAtom)
   const accountProperties = useAtomValue(accountPropertiesAtom)
@@ -110,6 +113,18 @@ export default function TransactionFormContainer({
         setPayee(t.counterparty)
       }
     }
+
+    // The main budget side of a part is kept as '' so it follows a later change of the main budget.
+    const main = txType === 'expense' ? t.bucket_to : txType === 'income' ? t.bucket_from : null
+    setParts(
+      (t.reallocations ?? []).map((r) => ({
+        from: txType === 'expense' && r.bucket_from === main ? '' : r.bucket_from,
+        to: txType === 'income' && r.bucket_to === main ? '' : r.bucket_to,
+        amount: `${parseFloat(r.amount)}`,
+        category: r.category,
+        comment: r.comment,
+      })),
+    )
   }
 
   useEffect(() => {
@@ -142,6 +157,7 @@ export default function TransactionFormContainer({
     setAccountTo('')
     setBucketFrom('default')
     setBucketTo('default')
+    setParts([])
   }
 
   useEffect(() => {
@@ -242,6 +258,7 @@ export default function TransactionFormContainer({
       accountTo,
       bucketFrom,
       bucketTo,
+      parts,
     })
     await onApply(transaction)
   }
@@ -306,6 +323,22 @@ export default function TransactionFormContainer({
     setAccountTo(newAccountTo)
     setBucketFrom(newBucketFrom)
     setBucketTo(newBucketTo)
+    setParts((current) =>
+      current.map((p) => {
+        // A part's own budget and its main-budget side swap places between expense and income.
+        if (
+          (oldType === 'expense' && newType === 'income') ||
+          (oldType === 'income' && newType === 'expense')
+        ) {
+          return { ...p, from: p.to, to: p.from }
+        }
+        // Transfer and custom have no main budget.
+        if (newType === 'transfer' || newType === 'custom') {
+          return { ...p, from: p.from || 'default', to: p.to || 'default' }
+        }
+        return p
+      }),
+    )
   }
 
   const handleAmountChange = (amount: string) => setAmount(amount)
@@ -363,6 +396,28 @@ export default function TransactionFormContainer({
   const handleBucketFromChange = (value: string) => setBucketFrom(value)
   const handleBucketToChange = (value: string) => setBucketTo(value)
 
+  const mainPartAmount =
+    type === 'expense' || type === 'income'
+      ? getMainPartAmount(
+          domain.buildTransactionDTO({
+            id: '',
+            datetime: '',
+            category,
+            type,
+            amount: amount || '0',
+            currency,
+            payee,
+            comment,
+            accountFrom,
+            accountTo,
+            bucketFrom,
+            bucketTo,
+            parts,
+          }),
+          type,
+        )
+      : null
+
   const viewDatetime = new Date(datetime)
 
   if (coloredAccounts.length === 0) {
@@ -391,6 +446,9 @@ export default function TransactionFormContainer({
       onAccountToChange={handleAccountToChange}
       onBucketFromChange={handleBucketFromChange}
       onBucketToChange={handleBucketToChange}
+      parts={parts}
+      mainPartAmount={mainPartAmount}
+      onPartsChange={setParts}
       // Event handlers for basic transaction details
       onTypeChange={handleTypeChange}
       onAmountChange={handleAmountChange}
