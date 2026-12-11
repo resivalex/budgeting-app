@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react'
-import { useAtomValue } from 'jotai'
+import { useMemo } from 'react'
+import { useAtom, useAtomValue } from 'jotai'
 import {
   bucketsAtom,
   currencyConfigsAtom,
@@ -10,7 +10,8 @@ import {
   transactionsAtom,
 } from '@/state'
 import { buildEnvelopes } from '@/domain'
-import { MoveDTO } from '@/types'
+import { BucketDTO, MoveDTO } from '@/types'
+import { useServices } from '@/services'
 import Envelopes from './Envelopes'
 
 interface Props {
@@ -21,14 +22,14 @@ interface Props {
 export default function EnvelopesContainer({ onSave, onDelete }: Props) {
   const transactions = useAtomValue(transactionsAtom)
   const moves = useAtomValue(movesAtom)
-  const buckets = useAtomValue(bucketsAtom)
+  const [buckets, setBuckets] = useAtom(bucketsAtom)
+  const { dbService } = useServices()
   const spendingLimits = useAtomValue(spendingLimitsAtom)
   const currencyConfigs = useAtomValue(currencyConfigsAtom)
   const externalAccountIds = useAtomValue(externalAccountIdsAtom)
   const currencies = useAtomValue(transactionsAggregationsAtom).currencies
 
-  const [chosenCurrency, setChosenCurrency] = useState('')
-  const mainCurrency = chosenCurrency || currencies[0] || ''
+  const mainCurrency = currencies[0] || ''
 
   const envelopes = useMemo(
     () =>
@@ -37,9 +38,9 @@ export default function EnvelopesContainer({ onSave, onDelete }: Props) {
         transactions,
         moves,
         externalAccountIds,
-        commonBucketIds: spendingLimits.commonBucketIds,
+        spendingLimits,
         currencyConfigs,
-        viewCurrency: mainCurrency,
+        fallbackCurrency: mainCurrency,
       }),
     [
       buckets,
@@ -52,6 +53,20 @@ export default function EnvelopesContainer({ onSave, onDelete }: Props) {
     ],
   )
 
+  // '' clears the bucket's own currency: back to the default
+  async function changeCurrency(bucketId: string, currency: string) {
+    const next = {
+      ...buckets,
+      buckets: buckets.buckets.map((b): BucketDTO => {
+        if (b.id !== bucketId) return b
+        const { currency: _, ...rest } = b
+        return currency ? { ...rest, currency } : rest
+      }),
+    }
+    await dbService.saveBuckets(next)
+    setBuckets(next)
+  }
+
   return (
     <Envelopes
       envelopes={envelopes}
@@ -59,9 +74,9 @@ export default function EnvelopesContainer({ onSave, onDelete }: Props) {
       buckets={buckets.buckets}
       currencies={currencies}
       mainCurrency={mainCurrency}
-      onMainCurrencyChange={setChosenCurrency}
       onSave={onSave}
       onDelete={onDelete}
+      onCurrencyChange={changeCurrency}
     />
   )
 }

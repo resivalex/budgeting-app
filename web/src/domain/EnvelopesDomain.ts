@@ -1,4 +1,4 @@
-import { BucketsDTO, CurrencyConfigsDTO, MoveDTO, TransactionDTO } from '@/types'
+import { BucketsDTO, CurrencyConfigsDTO, MoveDTO, SpendingLimitsDTO, TransactionDTO } from '@/types'
 import { convertToLocaleTime } from '@/utils/date-utils'
 import { DEFAULT_BUCKET_ID } from './BucketPostings'
 import BucketsDomain from './BucketsDomain'
@@ -8,7 +8,9 @@ export interface EnvelopeBalance {
   name: string
   color: string
   isCommon: boolean
-  // in the view currency, every record at the rates of its month
+  currency: string
+  defaultCurrency: string // the currency when the bucket has none set
+  // in the envelope currency, every record at the rates of its month
   balance: number
 }
 
@@ -57,9 +59,21 @@ interface EnvelopesParams {
   transactions: TransactionDTO[]
   moves: MoveDTO[]
   externalAccountIds: Set<string>
-  commonBucketIds: string[]
+  spendingLimits: SpendingLimitsDTO
   currencyConfigs: CurrencyConfigsDTO
-  viewCurrency: string
+  fallbackCurrency: string // for a bucket with no currency and no limits
+}
+
+// The bucket's own currency, else the currency of its latest month limit, else the fallback.
+export function getEnvelopeCurrency(
+  bucket: BucketsDTO['buckets'][number],
+  spendingLimits: SpendingLimitsDTO,
+  fallbackCurrency: string,
+): string {
+  if (bucket.currency) return bucket.currency
+  const monthLimits = spendingLimits.limits.find((l) => l.bucketId === bucket.id)?.monthLimits ?? []
+  const latest = [...monthLimits].sort((a, b) => b.date.localeCompare(a.date))[0]
+  return latest?.currency ?? fallbackCurrency
 }
 
 // Converts amounts into one currency at the rates of the record's month (local time).
@@ -93,17 +107,25 @@ export function buildEnvelopes({
   transactions,
   moves,
   externalAccountIds,
-  commonBucketIds,
+  spendingLimits,
   currencyConfigs,
-  viewCurrency,
+  fallbackCurrency,
 }: EnvelopesParams): EnvelopeBalance[] {
-  const convert = makeConverter(currencyConfigs, viewCurrency)
+  const currencyOf = new Map(
+    buckets.buckets.map((b) => [b.id, getEnvelopeCurrency(b, spendingLimits, fallbackCurrency)]),
+  )
+  const converters = new Map<string, ReturnType<typeof makeConverter>>()
+  const converterTo = (currency: string) => {
+    if (!converters.has(currency))
+      converters.set(currency, makeConverter(currencyConfigs, currency))
+    return converters.get(currency)!
+  }
   const sums = new Map<string, number>(buckets.buckets.map((b) => [b.id, 0]))
   const add =
     (currency: string, datetime: string) =>
     ([bucketId, amount]: Delta) => {
       if (!sums.has(bucketId)) return
-      const converted = convert(amount, currency, datetime)
+      const converted = converterTo(currencyOf.get(bucketId)!)(amount, currency, datetime)
       if (converted != null) sums.set(bucketId, sums.get(bucketId)! + converted)
     }
   transactions.forEach((t) =>
@@ -111,12 +133,18 @@ export function buildEnvelopes({
   )
   moves.forEach((m) => getMoveDeltas(m).forEach(add(m.currency, m.datetime)))
 
-  const common = new Set(commonBucketIds)
+  const common = new Set(spendingLimits.commonBucketIds)
   const envelopes = buckets.buckets.map((bucket) => ({
     id: bucket.id,
     name: bucket.name,
     color: bucket.color,
     isCommon: common.has(bucket.id),
+    currency: currencyOf.get(bucket.id)!,
+    defaultCurrency: getEnvelopeCurrency(
+      { ...bucket, currency: undefined },
+      spendingLimits,
+      fallbackCurrency,
+    ),
     balance: sums.get(bucket.id)!,
   }))
   return [...envelopes.filter((e) => !e.isCommon), ...envelopes.filter((e) => e.isCommon)]
