@@ -5,17 +5,22 @@
 import { readFileSync } from 'fs'
 import BudgetsDomain from '@/domain/BudgetsDomain'
 import BucketsDomain from '@/domain/BucketsDomain'
+import { buildEnvelopes } from '@/domain/EnvelopesDomain'
 import TransactionAggregator from '@/services/TransactionAggregator'
 import { mergeAccountDetailsAndProperties } from '@/utils/account-coloring'
 import type {
   AccountPropertiesDTO,
   BucketsDTO,
   CurrencyConfigsDTO,
+  MoveDTO,
   SpendingLimitsDTO,
   TransactionDTO,
 } from '@/types'
 
-const numberFormat = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2, useGrouping: false })
+const numberFormat = new Intl.NumberFormat('en-US', {
+  maximumFractionDigits: 2,
+  useGrouping: false,
+})
 const fmt = (x: number) => numberFormat.format(x)
 
 const docs: any[] = JSON.parse(readFileSync(0, 'utf8')).docs
@@ -26,6 +31,9 @@ const cfg = (name: string, fallback: any) => byId.get(`cfg:${name}`)?.value ?? f
 const transactions = docs
   .filter((d) => d._id.startsWith('tx:'))
   .sort((a, b) => (a._id < b._id ? -1 : 1)) as TransactionDTO[]
+const moves = docs
+  .filter((d) => d._id.startsWith('move:'))
+  .sort((a, b) => (a._id < b._id ? -1 : 1)) as MoveDTO[]
 const accountProperties: AccountPropertiesDTO = cfg('account_properties', { accounts: [] })
 const buckets: BucketsDTO = cfg('buckets', { buckets: [] })
 
@@ -86,7 +94,10 @@ for (const month of months) {
   const config = currencyConfigs.monthCurrencyConfigs.find((c) => c.date === month)!.config
   const weights: Record<string, number> = { [config.mainCurrency]: 1 }
   config.conversionRates.forEach((r) => (weights[r.currency] = 1 / r.rate))
-  const base = 'USD' in weights ? 'USD' : Object.keys(weights).reduce((a, b) => (weights[b] > weights[a] ? b : a))
+  const base =
+    'USD' in weights
+      ? 'USD'
+      : Object.keys(weights).reduce((a, b) => (weights[b] > weights[a] ? b : a))
   budgets[month] = {
     budgets: results.map((b) => ({
       name: b.name,
@@ -141,4 +152,24 @@ for (const mainCurrency of currencies) {
   }
 }
 
-console.log(JSON.stringify({ accounts, budgets, buckets: bucketViews }, null, 1))
+// «Конверты»: one view per main currency, like «Назначения»
+const envelopeViews: Record<string, unknown> = {}
+for (const mainCurrency of currencies) {
+  envelopeViews[mainCurrency] = buildEnvelopes({
+    buckets,
+    transactions,
+    moves,
+    externalAccountIds,
+    commonBucketIds: spendingLimits.commonBucketIds,
+    mainCurrency,
+    latestRates: BucketsDomain.buildLatestRates(currencyConfigs, mainCurrency),
+  }).map((e) => ({
+    name: e.name,
+    total: fmt(e.total),
+    balances: Object.fromEntries(e.balances.map((b) => [b.currency, fmt(b.amount)])),
+  }))
+}
+
+console.log(
+  JSON.stringify({ accounts, budgets, buckets: bucketViews, envelopes: envelopeViews }, null, 1),
+)

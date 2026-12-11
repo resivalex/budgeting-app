@@ -5,6 +5,7 @@ import {
   SpendingLimitsDTO,
   CurrencyConfigsDTO,
   BucketsDTO,
+  MoveDTO,
 } from '@/types'
 import PouchDB from 'pouchdb'
 
@@ -52,13 +53,23 @@ export default class DbService {
     await this.localDB.remove(doc)
   }
 
-  private async readByPrefix(prefix: string): Promise<TransactionDTO[]> {
+  private async readByPrefix(prefix: string): Promise<any[]> {
     const result = await this.localDB.allDocs({
       include_docs: true,
       startkey: prefix,
       endkey: prefix + '\uffff',
     })
-    return result.rows.map((row: any) => row.doc as TransactionDTO)
+    return result.rows.map((row: any) => row.doc)
+  }
+
+  // Moves between envelopes: `move:<uuid>`, counted only on «Конверты».
+  async readMoves(): Promise<MoveDTO[]> {
+    return this.readByPrefix('move:')
+  }
+
+  async saveMove(move: MoveDTO) {
+    const existing = await this.localDB.get(move._id).catch(() => null)
+    await this.localDB.put({ ...move, kind: 'move', _rev: existing?._rev })
   }
 
   async readAllTransactions(): Promise<TransactionDTO[]> {

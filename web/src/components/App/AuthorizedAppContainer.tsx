@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import App from './App'
 import RenderErrorBoundary from './RenderErrorBoundary'
 import { useServices } from '@/services'
-import { TransactionDTO } from '@/types'
+import { MoveDTO, TransactionDTO } from '@/types'
 import { useTransactionsDomain, useSyncDomain, useSettingsDomain } from '@/hooks'
 import { AuthDomain } from '@/domain'
 import { deriveAccount } from '@/utils'
@@ -21,6 +21,8 @@ type SyncProps = {
   removeDbTransaction: (id: string) => Promise<void>
   approveReviewTransaction: (id: string) => Promise<TransactionDTO>
   rejectReviewTransaction: (id: string) => Promise<void>
+  saveMove: (move: MoveDTO) => Promise<void>
+  deleteMove: (id: string) => Promise<void>
   onLogout: () => void
   onNotify: (text: string) => void
 }
@@ -45,6 +47,8 @@ function AppWithTransactions({
   removeDbTransaction,
   approveReviewTransaction,
   rejectReviewTransaction,
+  saveMove,
+  deleteMove,
   onLogout,
   onNotify,
 }: {
@@ -111,9 +115,21 @@ function AppWithTransactions({
     onNotify('Запись отклонена')
   }
 
+  async function saveEnvelopeMove(move: MoveDTO) {
+    await saveMove(move)
+    onNotify('Перенос сохранён')
+  }
+
+  async function deleteEnvelopeMove(id: string) {
+    await deleteMove(id)
+    onNotify('Перенос удалён')
+  }
+
   return (
     <App
       transactions={transactions}
+      onSaveMove={saveEnvelopeMove}
+      onDeleteMove={deleteEnvelopeMove}
       reviewTransactions={reviewTransactions}
       onApproveReview={approveReview}
       onRejectReview={rejectReview}
@@ -161,6 +177,8 @@ export default function AuthorizedAppContainer() {
     removeDbTransaction,
     approveReviewTransaction,
     rejectReviewTransaction,
+    saveMove,
+    deleteMove,
     forceRefresh,
   } = useSyncDomain(backendService, dbService, instanceId, refreshSettings)
 
@@ -193,6 +211,8 @@ export default function AuthorizedAppContainer() {
         removeDbTransaction={removeDbTransaction}
         approveReviewTransaction={approveReviewTransaction}
         rejectReviewTransaction={rejectReviewTransaction}
+        saveMove={saveMove}
+        deleteMove={deleteMove}
         onNotify={setLastNotificationText}
       />
     </RenderErrorBoundary>

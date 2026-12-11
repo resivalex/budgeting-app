@@ -14,3 +14,5 @@ export type {
 export { default as TransactionFormDomain } from './TransactionFormDomain'
 export { default as TransactionFilterDomain } from './TransactionFilterDomain'
 export { default as AuthDomain } from './AuthDomain'
+export { buildEnvelopes, getEnvelopeDeltas, getMoveDeltas } from './EnvelopesDomain'
+export type { EnvelopeBalance } from './EnvelopesDomain'

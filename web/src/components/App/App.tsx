@@ -8,7 +8,8 @@ import { HomeContainer } from '@/components/Home'
 import { TransactionFormContainer } from '@/components/TransactionForm'
 import { BudgetsContainer } from '../Budgets'
 import { BucketsContainer } from '../Buckets'
-import { TransactionDTO, TransactionsAggregations } from '@/types'
+import { EnvelopesContainer } from '../Envelopes'
+import { MoveDTO, TransactionDTO, TransactionsAggregations } from '@/types'
 import { appVersion } from '@/version'
 import { TransactionsPageContainer } from '../Transactions'
 import { ReviewPage } from '../Review'
@@ -30,6 +31,8 @@ type FullAccountSelectType = FC<{
 
 export default function App({
   transactions,
+  onSaveMove,
+  onDeleteMove,
   reviewTransactions,
   onApproveReview,
   onRejectReview,
@@ -54,6 +57,8 @@ export default function App({
   onDismissNotification,
 }: {
   transactions: TransactionDTO[]
+  onSaveMove: (move: MoveDTO) => Promise<void>
+  onDeleteMove: (id: string) => Promise<void>
   reviewTransactions: TransactionDTO[]
   onApproveReview: (id: string) => Promise<void>
   onRejectReview: (id: string) => Promise<void>
@@ -189,6 +194,10 @@ export default function App({
               }
             />
             <Route path="/buckets" element={<BucketsContainer />} />
+            <Route
+              path="/envelopes"
+              element={<EnvelopesContainer onSave={onSaveMove} onDelete={onDeleteMove} />}
+            />
             <Route
               path="/review"
               element={
