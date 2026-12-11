@@ -97,7 +97,7 @@ class BucketsDomain {
     return map
   }
 
-  private static buildLatestRates(
+  static buildLatestRates(
     currencyConfigs: CurrencyConfigsDTO,
     mainCurrency: string,
   ): LatestRate[] {

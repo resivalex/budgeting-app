@@ -1,10 +1,11 @@
-import { TransactionDTO } from '@/types'
+import { MoveDTO, TransactionDTO } from '@/types'
 import { BackendService, DbService, StorageService } from '@/services'
 
 export interface SyncCallbacks {
   onOfflineChange: (isOffline: boolean) => void
   onTransactionsLoaded: (transactions: TransactionDTO[]) => void
   onReviewTransactionsLoaded: (transactions: TransactionDTO[]) => void
+  onMovesLoaded: (moves: MoveDTO[]) => void
   onLoadingChange: (isLoading: boolean) => void
   // Settings live in the same db, so whatever a pull brings may include them.
   onSettingsReload: () => Promise<void>
@@ -36,6 +37,19 @@ class SyncDomain {
     const transactions = await this.dbService.readAllTransactions()
     this.callbacks.onTransactionsLoaded(transactions)
     this.callbacks.onReviewTransactionsLoaded(await this.dbService.readReviewTransactions())
+    this.callbacks.onMovesLoaded(await this.dbService.readMoves())
+  }
+
+  async saveMove(move: MoveDTO): Promise<void> {
+    await this.dbService.saveMove(move)
+    this.callbacks.onMovesLoaded(await this.dbService.readMoves())
+    void this.pushToRemote()
+  }
+
+  async deleteMove(id: string): Promise<void> {
+    await this.dbService.removeTransaction(id)
+    this.callbacks.onMovesLoaded(await this.dbService.readMoves())
+    void this.pushToRemote()
   }
 
   async syncWithRemote(): Promise<void> {

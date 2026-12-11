@@ -1,9 +1,9 @@
 import { useEffect, useCallback, useMemo, useRef, useState } from 'react'
 import { useAtom } from 'jotai'
-import { syncStatusAtom, transactionsAtom, reviewTransactionsAtom } from '@/state'
+import { syncStatusAtom, transactionsAtom, reviewTransactionsAtom, movesAtom } from '@/state'
 import { SyncDomain } from '@/domain'
 import { BackendService, DbService, StorageService } from '@/services'
-import { TransactionDTO } from '@/types'
+import { MoveDTO, TransactionDTO } from '@/types'
 
 const IMMEDIATE_FIRST_PULL = 0
 const RETRY_PUSH_DELAY = 3000
@@ -18,6 +18,7 @@ export function useSyncDomain(
   const [syncStatus, setSyncStatus] = useAtom(syncStatusAtom)
   const [, setTransactions] = useAtom(transactionsAtom)
   const [, setReviewTransactions] = useAtom(reviewTransactionsAtom)
+  const [, setMoves] = useAtom(movesAtom)
   const [loadingCount, setLoadingCount] = useState(0)
   const isLoading = loadingCount > 0
 
@@ -44,6 +45,8 @@ export function useSyncDomain(
     [setReviewTransactions],
   )
 
+  const onMovesLoaded = useCallback((moves: MoveDTO[]) => setMoves(moves), [setMoves])
+
   const onLoadingChange = useCallback((loading: boolean) => {
     setLoadingCount((c) => (loading ? c + 1 : Math.max(0, c - 1)))
   }, [])
@@ -54,6 +57,7 @@ export function useSyncDomain(
         onOfflineChange,
         onTransactionsLoaded,
         onReviewTransactionsLoaded,
+        onMovesLoaded,
         onLoadingChange,
         onSettingsReload,
       }),
@@ -64,6 +68,7 @@ export function useSyncDomain(
       onOfflineChange,
       onTransactionsLoaded,
       onReviewTransactionsLoaded,
+      onMovesLoaded,
       onLoadingChange,
       onSettingsReload,
     ],
@@ -142,6 +147,9 @@ export function useSyncDomain(
     [syncDomain],
   )
 
+  const saveMove = useCallback((move: MoveDTO) => syncDomain.saveMove(move), [syncDomain])
+  const deleteMove = useCallback((id: string) => syncDomain.deleteMove(id), [syncDomain])
+
   const forceRefresh = useCallback(async () => {
     await syncDomain.forceRefresh()
   }, [syncDomain])
@@ -154,6 +162,8 @@ export function useSyncDomain(
     removeDbTransaction,
     approveReviewTransaction,
     rejectReviewTransaction,
+    saveMove,
+    deleteMove,
     forceRefresh,
   }
 }
