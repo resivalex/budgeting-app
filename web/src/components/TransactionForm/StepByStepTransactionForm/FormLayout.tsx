@@ -1,5 +1,6 @@
 import React, { useState } from 'react'
 import { TransactionType } from '@/utils'
+import type { PartsStepProps } from '../FormInputs/Parts'
 
 export interface AmountStepProps {
   isExpanded: boolean
@@ -120,7 +121,7 @@ function FormLayout({
   BucketToStep,
   CommentStep,
   DatetimeStep,
-  PartsSection,
+  PartsStep,
   SaveButton,
 }: {
   type: TransactionType | ''
@@ -137,7 +138,7 @@ function FormLayout({
   BucketToStep: (props: BucketToStepProps) => React.ReactNode
   CommentStep: (props: CommentStepProps) => React.ReactNode
   DatetimeStep: (props: DatetimeStepProps) => React.ReactNode
-  PartsSection: React.ReactNode
+  PartsStep: (props: PartsStepProps) => React.ReactNode
   SaveButton: (props: SaveButtonProps) => React.ReactNode
 }) {
   const [currentStep, setCurrentStep] = useState(amountStep)
@@ -269,7 +270,13 @@ function FormLayout({
         onComplete: () => setCurrentStep(datetimeStep),
         onCollapse: collapseStep,
       })}
-      {type !== '' && PartsSection}
+      {type !== '' &&
+        PartsStep({
+          currentStep,
+          setCurrentStep,
+          collapse: collapseStep,
+          nextStep: datetimeStep,
+        })}
       {DatetimeStep({
         isExpanded: currentStep === datetimeStep,
         onExpand: () => setCurrentStep(datetimeStep),

@@ -1,4 +1,8 @@
 import { convertCurrencyCodeToSymbol, formatFinancialAmount, TransactionType } from '@/utils'
+import Amount from './Amount'
+import BudgetName from './BudgetName'
+import Category from './Category'
+import Comment from './Comment'
 
 // '' in from/to stands for the transaction's main budget (expense: from, income: to).
 export interface PartDraft {
@@ -14,40 +18,23 @@ interface SelectOption {
   label: string
 }
 
-interface Props {
+export interface PartsStepProps {
+  currentStep: string
+  setCurrentStep: (step: string) => void
+  collapse: () => void
+  nextStep: string
+}
+
+interface Props extends PartsStepProps {
   type: TransactionType
   parts: PartDraft[]
   mainPartAmount: number | null
   currency: string
-  budgetOptions: SelectOption[]
   allBucketOptions: SelectOption[]
-  categoryOptions: SelectOption[]
+  orderBucketOptions: (category: string) => SelectOption[]
+  orderCategoryOptions: (bucketId: string) => SelectOption[]
+  getComments: (category: string) => string[]
   onChange: (parts: PartDraft[]) => void
-}
-
-function BucketSelect({
-  value,
-  options,
-  placeholder,
-  onChange,
-}: {
-  value: string
-  options: SelectOption[]
-  placeholder: string
-  onChange: (value: string) => void
-}) {
-  return (
-    <div className="select is-small is-fullwidth mb-1">
-      <select value={value} onChange={(e) => onChange(e.target.value)}>
-        <option value="">{placeholder}</option>
-        {options.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
-      </select>
-    </div>
-  )
 }
 
 export default function Parts({
@@ -55,18 +42,29 @@ export default function Parts({
   parts,
   mainPartAmount,
   currency,
-  budgetOptions,
   allBucketOptions,
-  categoryOptions,
+  orderBucketOptions,
+  orderCategoryOptions,
+  getComments,
   onChange,
+  currentStep,
+  setCurrentStep,
+  collapse,
+  nextStep,
 }: Props) {
   const hasMain = type === 'expense' || type === 'income'
   // The side a part assigns its amount to, and the side it takes it from.
   const partSide = type === 'income' ? 'from' : 'to'
   const mainSide = type === 'income' ? 'to' : 'from'
+  const insteadOptions = [{ value: '', label: 'нет' }, ...allBucketOptions]
 
   const update = (index: number, patch: Partial<PartDraft>) =>
     onChange(parts.map((p, i) => (i === index ? { ...p, ...patch } : p)))
+
+  const addPart = () => {
+    onChange([...parts, { from: '', to: '', amount: '', category: '', comment: '' }])
+    setCurrentStep(`part-${parts.length}-amount`)
+  }
 
   return (
     <div className="field">
@@ -77,81 +75,86 @@ export default function Parts({
           {convertCurrencyCodeToSymbol(currency)}
         </div>
       )}
-      {parts.map((part, index) => (
-        <div key={index} className="box p-2 mb-2">
-          <div className="is-flex is-align-items-center mb-1">
-            <input
-              className="input is-small"
-              inputMode="decimal"
-              placeholder="Сумма"
-              value={part.amount}
-              onChange={(e) => update(index, { amount: e.target.value.replace(',', '.') })}
+      {parts.map((part, index) => {
+        const step = (name: string) => `part-${index}-${name}`
+        const field = (name: string, next: string) => ({
+          isExpanded: currentStep === step(name),
+          onExpand: () => setCurrentStep(step(name)),
+          onComplete: () => setCurrentStep(next),
+          onCollapse: collapse,
+        })
+        const partBucket = hasMain ? part[partSide] : part.to
+        return (
+          <div key={index} className="box p-2 mb-2">
+            <div className="is-flex is-align-items-start">
+              <div className="is-flex-grow-1">
+                <Amount
+                  amount={part.amount}
+                  onAmountChange={(amount) => update(index, { amount: amount.replace(',', '.') })}
+                  {...field('amount', step(hasMain ? 'bucket' : 'from'))}
+                />
+              </div>
+              <button
+                type="button"
+                className="delete ml-2 mt-2"
+                aria-label="Удалить часть"
+                onClick={() => {
+                  onChange(parts.filter((_, i) => i !== index))
+                  collapse()
+                }}
+              />
+            </div>
+            {hasMain ? (
+              <>
+                <BudgetName
+                  label="Бюджет части"
+                  budgetName={part[partSide]}
+                  budgetNameOptions={orderBucketOptions(part.category)}
+                  onBudgetNameChange={(value) => update(index, { [partSide]: value })}
+                  {...field('bucket', step('category'))}
+                />
+                <BudgetName
+                  label="Вместо основного"
+                  budgetName={part[mainSide]}
+                  budgetNameOptions={insteadOptions}
+                  onBudgetNameChange={(value) => update(index, { [mainSide]: value })}
+                  {...field('instead', step('category'))}
+                />
+              </>
+            ) : (
+              <>
+                <BudgetName
+                  label="Откуда"
+                  budgetName={part.from}
+                  budgetNameOptions={allBucketOptions}
+                  onBudgetNameChange={(from) => update(index, { from })}
+                  {...field('from', step('to'))}
+                />
+                <BudgetName
+                  label="Куда"
+                  budgetName={part.to}
+                  budgetNameOptions={allBucketOptions}
+                  onBudgetNameChange={(to) => update(index, { to })}
+                  {...field('to', step('category'))}
+                />
+              </>
+            )}
+            <Category
+              category={part.category}
+              categoryOptions={orderCategoryOptions(partBucket)}
+              onCategoryChange={(category) => update(index, { category })}
+              {...field('category', step('comment'))}
             />
-            <button
-              type="button"
-              className="delete ml-2"
-              aria-label="Удалить часть"
-              onClick={() => onChange(parts.filter((_, i) => i !== index))}
+            <Comment
+              comment={part.comment}
+              comments={getComments(part.category)}
+              onCommentChange={(comment) => update(index, { comment })}
+              {...field('comment', nextStep)}
             />
           </div>
-          {hasMain ? (
-            <>
-              <BucketSelect
-                value={part[partSide]}
-                options={budgetOptions}
-                placeholder="Бюджет части"
-                onChange={(value) => update(index, { [partSide]: value })}
-              />
-              <BucketSelect
-                value={part[mainSide]}
-                options={allBucketOptions}
-                placeholder="Вместо основного: нет"
-                onChange={(value) => update(index, { [mainSide]: value })}
-              />
-            </>
-          ) : (
-            <>
-              <BucketSelect
-                value={part.from}
-                options={allBucketOptions}
-                placeholder="Откуда"
-                onChange={(from) => update(index, { from })}
-              />
-              <BucketSelect
-                value={part.to}
-                options={allBucketOptions}
-                placeholder="Куда"
-                onChange={(to) => update(index, { to })}
-              />
-            </>
-          )}
-          <input
-            className="input is-small mb-1"
-            list="part-categories"
-            placeholder="Категория"
-            value={part.category}
-            onChange={(e) => update(index, { category: e.target.value })}
-          />
-          <input
-            className="input is-small"
-            placeholder="Комментарий"
-            value={part.comment}
-            onChange={(e) => update(index, { comment: e.target.value })}
-          />
-        </div>
-      ))}
-      <datalist id="part-categories">
-        {categoryOptions.map((o) => (
-          <option key={o.value} value={o.value} />
-        ))}
-      </datalist>
-      <button
-        type="button"
-        className="button is-small"
-        onClick={() =>
-          onChange([...parts, { from: '', to: '', amount: '', category: '', comment: '' }])
-        }
-      >
+        )
+      })}
+      <button type="button" className="button is-small" onClick={addPart}>
         + часть
       </button>
     </div>
