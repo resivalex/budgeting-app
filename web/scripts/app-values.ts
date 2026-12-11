@@ -152,19 +152,16 @@ for (const mainCurrency of currencies) {
   }
 }
 
-// «Конверты»: one view per currency; every record at the rates of its month
-const envelopeViews: Record<string, unknown> = {}
-for (const viewCurrency of currencies) {
-  envelopeViews[viewCurrency] = buildEnvelopes({
-    buckets,
-    transactions,
-    moves,
-    externalAccountIds,
-    commonBucketIds: spendingLimits.commonBucketIds,
-    currencyConfigs,
-    viewCurrency,
-  }).map((e) => ({ name: e.name, balance: fmt(e.balance) }))
-}
+// «Конверты»: each envelope in its own currency; every record at the rates of its month
+const envelopeViews = buildEnvelopes({
+  buckets,
+  transactions,
+  moves,
+  externalAccountIds,
+  spendingLimits,
+  currencyConfigs,
+  fallbackCurrency: currencies[0] ?? '',
+}).map((e) => ({ name: e.name, currency: e.currency, balance: fmt(e.balance) }))
 
 console.log(
   JSON.stringify({ accounts, budgets, buckets: bucketViews, envelopes: envelopeViews }, null, 1),

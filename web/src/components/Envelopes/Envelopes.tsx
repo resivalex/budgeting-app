@@ -15,10 +15,10 @@ interface Props {
   moves: MoveDTO[]
   buckets: BucketDTO[]
   currencies: string[]
-  mainCurrency: string
-  onMainCurrencyChange: (currency: string) => void
+  mainCurrency: string // the default currency of a new move
   onSave: (move: MoveDTO) => Promise<void>
   onDelete: (id: string) => Promise<void>
+  onCurrencyChange: (bucketId: string, currency: string) => Promise<void>
 }
 
 const money = (amount: number, currency: string) =>
@@ -30,11 +30,12 @@ export default function Envelopes({
   buckets,
   currencies,
   mainCurrency,
-  onMainCurrencyChange,
   onSave,
   onDelete,
+  onCurrencyChange,
 }: Props) {
   const [editing, setEditing] = useState<MoveDTO | null>(null)
+  const [currencyOpen, setCurrencyOpen] = useState('') // bucket id whose currency picker is open
   const bucketName = (id: string) => buckets.find((b) => b.id === id)?.name ?? id
   const firstCommonIndex = envelopes.findIndex((e) => e.isCommon)
 
@@ -53,16 +54,7 @@ export default function Envelopes({
 
   return (
     <div className="box py-0 px-2">
-      <div className="py-2 is-flex is-justify-content-space-between">
-        <div className="select is-small">
-          <select value={mainCurrency} onChange={(e) => onMainCurrencyChange(e.target.value)}>
-            {currencies.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-          </select>
-        </div>
+      <div className="py-2 is-flex is-justify-content-flex-end">
         <button className="button is-small" onClick={startNewMove}>
           + перенос
         </button>
@@ -94,12 +86,36 @@ export default function Envelopes({
             <div className="is-flex">
               <div style={{ backgroundColor: e.color, width: 5, borderBottomLeftRadius: 5 }} />
               <div className="is-flex-grow-1 py-2 px-2">
-                <div className="is-flex is-justify-content-space-between">
+                <div
+                  className="is-flex is-justify-content-space-between is-clickable"
+                  onClick={() => setCurrencyOpen(currencyOpen === e.id ? '' : e.id)}
+                >
                   <span>{e.name}</span>
                   <span className="has-text-weight-semibold is-size-7">
-                    {money(e.balance, mainCurrency)}
+                    {money(e.balance, e.currency)}
                   </span>
                 </div>
+                {currencyOpen === e.id && (
+                  <div className="is-flex is-align-items-center mt-2">
+                    <span className="is-size-7 has-text-grey mr-2">Валюта конверта</span>
+                    <div className="select is-small">
+                      <select
+                        value={buckets.find((b) => b.id === e.id)?.currency ?? ''}
+                        onChange={async (ev) => {
+                          await onCurrencyChange(e.id, ev.target.value)
+                          setCurrencyOpen('')
+                        }}
+                      >
+                        <option value="">по умолчанию: {e.defaultCurrency}</option>
+                        {currencies.map((c) => (
+                          <option key={c} value={c}>
+                            {c}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           </div>

@@ -156,6 +156,12 @@ export default class DbService {
     }
   }
 
+  async saveBuckets(buckets: BucketsDTO): Promise<void> {
+    const existing = await this.localDB.get('cfg:buckets').catch(() => null)
+    await this.localDB.put({ _id: 'cfg:buckets', kind: 'setting', ...existing, value: buckets })
+    await this.localDB.replicate.to(this.remoteDB, { live: false, retry: false, timeout: 5000 })
+  }
+
   async saveSpendingLimits(spendingLimits: SpendingLimitsDTO): Promise<void> {
     const snakeCaseValue = {
       common_bucket_ids: spendingLimits.commonBucketIds,
