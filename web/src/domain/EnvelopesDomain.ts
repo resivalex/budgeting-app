@@ -1,15 +1,15 @@
-import { BucketsDTO, MoveDTO, TransactionDTO } from '@/types'
+import { BucketsDTO, CurrencyConfigsDTO, MoveDTO, TransactionDTO } from '@/types'
+import { convertToLocaleTime } from '@/utils/date-utils'
 import { DEFAULT_BUCKET_ID } from './BucketPostings'
-import { LatestRate } from './BucketsDomain'
+import BucketsDomain from './BucketsDomain'
 
 export interface EnvelopeBalance {
   id: string
   name: string
   color: string
   isCommon: boolean
-  balances: { currency: string; amount: number }[]
-  // in the main currency; currencies without a rate are left out
-  total: number
+  // in the view currency, every record at the rates of its month
+  balance: number
 }
 
 type Delta = [bucketId: string, amount: number]
@@ -58,8 +58,33 @@ interface EnvelopesParams {
   moves: MoveDTO[]
   externalAccountIds: Set<string>
   commonBucketIds: string[]
-  mainCurrency: string
-  latestRates: LatestRate[]
+  currencyConfigs: CurrencyConfigsDTO
+  viewCurrency: string
+}
+
+// Converts amounts into one currency at the rates of the record's month (local time).
+// No rate yet in that month (record older than the configs, or the currency not in them yet):
+// the amount waits for the first later month whose own-or-older configs know both currencies.
+function makeConverter(currencyConfigs: CurrencyConfigsDTO, viewCurrency: string) {
+  const configMonths = [...new Set(currencyConfigs.monthCurrencyConfigs.map((c) => c.date))].sort()
+  const ratesByMonth = new Map<string, Map<string, number>>()
+  const monthRates = (month: string) => {
+    if (!ratesByMonth.has(month)) {
+      ratesByMonth.set(month, BucketsDomain.buildMonthRates(currencyConfigs, month))
+    }
+    return ratesByMonth.get(month)!
+  }
+  return (amount: number, currency: string, datetime: string): number | null => {
+    if (currency === viewCurrency) return amount
+    const month = convertToLocaleTime(datetime).slice(0, 7) + '-01'
+    for (const m of [month, ...configMonths.filter((d) => d > month)]) {
+      const rates = monthRates(m)
+      const from = rates.get(currency)
+      const to = rates.get(viewCurrency)
+      if (from != null && to != null) return (amount * from) / to
+    }
+    return null // ponytail: a currency never seen in the configs is left out
+  }
 }
 
 // Piggy banks (buckets outside the common budgets) first, then the common budgets; cfg:buckets order inside.
@@ -69,41 +94,30 @@ export function buildEnvelopes({
   moves,
   externalAccountIds,
   commonBucketIds,
-  mainCurrency,
-  latestRates,
+  currencyConfigs,
+  viewCurrency,
 }: EnvelopesParams): EnvelopeBalance[] {
-  const sums = new Map<string, Map<string, number>>()
-  buckets.buckets.forEach((b) => sums.set(b.id, new Map()))
+  const convert = makeConverter(currencyConfigs, viewCurrency)
+  const sums = new Map<string, number>(buckets.buckets.map((b) => [b.id, 0]))
   const add =
-    (currency: string) =>
+    (currency: string, datetime: string) =>
     ([bucketId, amount]: Delta) => {
-      const perCurrency = sums.get(bucketId)
-      if (!perCurrency) return
-      perCurrency.set(currency, (perCurrency.get(currency) ?? 0) + amount)
+      if (!sums.has(bucketId)) return
+      const converted = convert(amount, currency, datetime)
+      if (converted != null) sums.set(bucketId, sums.get(bucketId)! + converted)
     }
-  transactions.forEach((t) => getEnvelopeDeltas(t, externalAccountIds).forEach(add(t.currency)))
-  moves.forEach((m) => getMoveDeltas(m).forEach(add(m.currency)))
+  transactions.forEach((t) =>
+    getEnvelopeDeltas(t, externalAccountIds).forEach(add(t.currency, t.datetime)),
+  )
+  moves.forEach((m) => getMoveDeltas(m).forEach(add(m.currency, m.datetime)))
 
-  const rates = new Map(latestRates.map((r) => [r.currency, r.rate]))
   const common = new Set(commonBucketIds)
-  const envelopes = buckets.buckets.map((bucket) => {
-    const balances = [...sums.get(bucket.id)!]
-      .filter(([, amount]) => Math.abs(amount) >= 1e-6)
-      .map(([currency, amount]) => ({ currency, amount }))
-      .sort((a, b) => a.currency.localeCompare(b.currency))
-    const total = balances.reduce((sum, { currency, amount }) => {
-      if (currency === mainCurrency) return sum + amount
-      const rate = rates.get(currency)
-      return rate != null ? sum + amount / rate : sum
-    }, 0)
-    return {
-      id: bucket.id,
-      name: bucket.name,
-      color: bucket.color,
-      isCommon: common.has(bucket.id),
-      balances,
-      total,
-    }
-  })
+  const envelopes = buckets.buckets.map((bucket) => ({
+    id: bucket.id,
+    name: bucket.name,
+    color: bucket.color,
+    isCommon: common.has(bucket.id),
+    balance: sums.get(bucket.id)!,
+  }))
   return [...envelopes.filter((e) => !e.isCommon), ...envelopes.filter((e) => e.isCommon)]
 }

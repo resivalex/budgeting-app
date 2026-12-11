@@ -97,14 +97,9 @@ export default function Envelopes({
                 <div className="is-flex is-justify-content-space-between">
                   <span>{e.name}</span>
                   <span className="has-text-weight-semibold is-size-7">
-                    {money(e.total, mainCurrency)}
+                    {money(e.balance, mainCurrency)}
                   </span>
                 </div>
-                {e.balances.length > 1 && (
-                  <div className="is-size-7 has-text-grey">
-                    {e.balances.map((b) => money(b.amount, b.currency)).join(' · ')}
-                  </div>
-                )}
               </div>
             </div>
           </div>

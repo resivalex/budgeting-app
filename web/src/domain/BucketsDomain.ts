@@ -97,10 +97,7 @@ class BucketsDomain {
     return map
   }
 
-  static buildLatestRates(
-    currencyConfigs: CurrencyConfigsDTO,
-    mainCurrency: string,
-  ): LatestRate[] {
+  static buildLatestRates(currencyConfigs: CurrencyConfigsDTO, mainCurrency: string): LatestRate[] {
     const latestMentionDate = new Map<string, string>()
     for (const { date, config } of currencyConfigs.monthCurrencyConfigs) {
       const currencies = [config.mainCurrency, ...config.conversionRates.map((r) => r.currency)]
@@ -111,13 +108,34 @@ class BucketsDomain {
       }
     }
 
-    const knownValues = new Map<string, number>()
     // Bridge older configs through currencies already seen in newer configs.
-    const sortedConfigs = [...currencyConfigs.monthCurrencyConfigs].sort((a, b) =>
-      b.date.localeCompare(a.date),
+    const knownValues = BucketsDomain.bridgeRates(
+      [...currencyConfigs.monthCurrencyConfigs].sort((a, b) => b.date.localeCompare(a.date)),
     )
 
-    for (const { config } of sortedConfigs) {
+    const mainValue = knownValues.get(mainCurrency)
+    if (!mainValue) return []
+
+    const result: LatestRate[] = []
+    knownValues.forEach((value, currency) => {
+      if (currency === mainCurrency) return
+      result.push({
+        currency,
+        rate: mainValue / value,
+        date: latestMentionDate.get(currency) ?? '',
+      })
+    })
+    result.sort((a, b) => a.currency.localeCompare(b.currency))
+    return result
+  }
+
+  // Currency values in one arbitrary unit (value(a) / value(b) = how many b one a buys).
+  // The first config sets the scale; each next one adds its new currencies through the shared ones.
+  private static bridgeRates(
+    configs: CurrencyConfigsDTO['monthCurrencyConfigs'],
+  ): Map<string, number> {
+    const knownValues = new Map<string, number>()
+    for (const { config } of configs) {
       const ratesToMain = [
         { currency: config.mainCurrency, rateToMain: 1 },
         ...config.conversionRates.map((cr) => ({
@@ -149,21 +167,16 @@ class BucketsDomain {
         knownValues.set(currency, Math.exp(logImpliedMain) / rateToMain)
       })
     }
+    return knownValues
+  }
 
-    const mainValue = knownValues.get(mainCurrency)
-    if (!mainValue) return []
-
-    const result: LatestRate[] = []
-    knownValues.forEach((value, currency) => {
-      if (currency === mainCurrency) return
-      result.push({
-        currency,
-        rate: mainValue / value,
-        date: latestMentionDate.get(currency) ?? '',
-      })
-    })
-    result.sort((a, b) => a.currency.localeCompare(b.currency))
-    return result
+  // Rates of a month ('YYYY-MM-01'): its own config and older ones only, never later ones.
+  static buildMonthRates(currencyConfigs: CurrencyConfigsDTO, month: string): Map<string, number> {
+    return BucketsDomain.bridgeRates(
+      currencyConfigs.monthCurrencyConfigs
+        .filter((c) => c.date <= month)
+        .sort((a, b) => b.date.localeCompare(a.date)),
+    )
   }
 
   private static calculateBucketBalances(

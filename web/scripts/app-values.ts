@@ -152,22 +152,18 @@ for (const mainCurrency of currencies) {
   }
 }
 
-// «Конверты»: one view per main currency, like «Назначения»
+// «Конверты»: one view per currency; every record at the rates of its month
 const envelopeViews: Record<string, unknown> = {}
-for (const mainCurrency of currencies) {
-  envelopeViews[mainCurrency] = buildEnvelopes({
+for (const viewCurrency of currencies) {
+  envelopeViews[viewCurrency] = buildEnvelopes({
     buckets,
     transactions,
     moves,
     externalAccountIds,
     commonBucketIds: spendingLimits.commonBucketIds,
-    mainCurrency,
-    latestRates: BucketsDomain.buildLatestRates(currencyConfigs, mainCurrency),
-  }).map((e) => ({
-    name: e.name,
-    total: fmt(e.total),
-    balances: Object.fromEntries(e.balances.map((b) => [b.currency, fmt(b.amount)])),
-  }))
+    currencyConfigs,
+    viewCurrency,
+  }).map((e) => ({ name: e.name, balance: fmt(e.balance) }))
 }
 
 console.log(
