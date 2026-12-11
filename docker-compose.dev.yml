@@ -19,6 +19,8 @@ services:
       context: ./backend
     env_file:
       - ./backend/.env
+    environment:
+      BROWSER_DB_HOST: localhost:9002
     volumes:
       - "./backend:/app"
     ports:

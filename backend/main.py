@@ -11,10 +11,13 @@ from fastapi.openapi.utils import get_openapi
 from datetime import datetime
 import os
 import re
+from urllib.parse import urlsplit, urlunsplit
 import logging
 from budgeting_app_backend.backup import BackupService, BackupScheduler
 
 DB_URL = os.getenv("DB_URL")
+# Host:port the browser uses for CouchDB when it differs from the backend's (local stand: db:5984 → localhost:9002).
+BROWSER_DB_HOST = os.getenv("BROWSER_DB_HOST")
 TOKEN = os.getenv("TOKEN")
 PASSWORD = os.getenv("PASSWORD")
 GOOGLE_DRIVE_CREDENTIALS_PATH = os.getenv("GOOGLE_DRIVE_CREDENTIALS_PATH")
@@ -111,7 +114,13 @@ async def config(password: str):
     if password != PASSWORD:
         raise HTTPException(status_code=400, detail="Not authenticated")
 
-    return {"backend_token": TOKEN, "db_url": DB_URL}
+    db_url = DB_URL
+    if BROWSER_DB_HOST:
+        parts = urlsplit(DB_URL)
+        credentials = parts.netloc.rpartition("@")[0]
+        netloc = f"{credentials}@{BROWSER_DB_HOST}" if credentials else BROWSER_DB_HOST
+        db_url = urlunsplit(parts._replace(netloc=netloc))
+    return {"backend_token": TOKEN, "db_url": db_url}
 
 
 @app.get("/settings", tags=["State"])
