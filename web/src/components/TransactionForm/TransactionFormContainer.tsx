@@ -1,6 +1,7 @@
 import {
   useState,
   useMemo,
+  useCallback,
   FC,
   Ref,
   forwardRef,
@@ -354,40 +355,60 @@ export default function TransactionFormContainer({
 
   const handleCategoryChange = (category: string) => setCategory(category)
 
-  const matchingBucketIds = useMemo(
-    () => domain.getBucketIdsForCategory(category, spendingLimits),
-    [domain, category, spendingLimits],
-  )
-
   const activeBucket = type === 'income' ? bucketFrom : type === 'expense' ? bucketTo : 'default'
 
-  const orderedCategoryOptions = useMemo(() => {
-    if (activeBucket === 'default') {
-      return categoryOptions
-    }
-    const spendingLimit = spendingLimits.limits.find((l) => l.bucketId === activeBucket)
-    if (!spendingLimit) {
-      return categoryOptions
-    }
-    const budgetCategories = categoryOptions.filter((o) =>
-      spendingLimit.categories.includes(o.value),
-    )
-    const otherCategories = categoryOptions.filter(
-      (o) => !spendingLimit.categories.includes(o.value),
-    )
-    return [...budgetCategories, ...otherCategories]
-  }, [categoryOptions, activeBucket, spendingLimits])
+  // Categories of the bucket's spending limit first.
+  const orderCategoryOptions = useCallback(
+    (bucketId: string) => {
+      const spendingLimit =
+        bucketId && bucketId !== 'default'
+          ? spendingLimits.limits.find((l) => l.bucketId === bucketId)
+          : undefined
+      if (!spendingLimit) {
+        return categoryOptions
+      }
+      const budgetCategories = categoryOptions.filter((o) =>
+        spendingLimit.categories.includes(o.value),
+      )
+      const otherCategories = categoryOptions.filter(
+        (o) => !spendingLimit.categories.includes(o.value),
+      )
+      return [...budgetCategories, ...otherCategories]
+    },
+    [categoryOptions, spendingLimits],
+  )
 
-  const orderedBucketOptions = useMemo(() => {
-    const matching = bucketOptions.filter(
-      (o) => o.value !== 'default' && matchingBucketIds.includes(o.value),
-    )
-    const nonMatching = bucketOptions.filter(
-      (o) => o.value !== 'default' && !matchingBucketIds.includes(o.value),
-    )
-    const defaultOption = bucketOptions.find((o) => o.value === 'default')
-    return [...matching, ...nonMatching, ...(defaultOption ? [defaultOption] : [])]
-  }, [bucketOptions, matchingBucketIds])
+  // Buckets whose spending limit includes the category first, the default bucket last.
+  const orderBucketOptions = useCallback(
+    (forCategory: string) => {
+      const matchingIds = domain.getBucketIdsForCategory(forCategory, spendingLimits)
+      const matching = bucketOptions.filter(
+        (o) => o.value !== 'default' && matchingIds.includes(o.value),
+      )
+      const nonMatching = bucketOptions.filter(
+        (o) => o.value !== 'default' && !matchingIds.includes(o.value),
+      )
+      const defaultOption = bucketOptions.find((o) => o.value === 'default')
+      return [...matching, ...nonMatching, ...(defaultOption ? [defaultOption] : [])]
+    },
+    [domain, bucketOptions, spendingLimits],
+  )
+
+  const getComments = useCallback(
+    (forCategory: string) =>
+      domain.getCommentsByCategory(forCategory, transactions, allComments, externalAccountIds),
+    [domain, transactions, allComments, externalAccountIds],
+  )
+
+  const orderedCategoryOptions = useMemo(
+    () => orderCategoryOptions(activeBucket),
+    [orderCategoryOptions, activeBucket],
+  )
+
+  const orderedBucketOptions = useMemo(
+    () => orderBucketOptions(category),
+    [orderBucketOptions, category],
+  )
 
   const allBucketOptions = useMemo(() => bucketOptions, [bucketOptions])
 
@@ -449,6 +470,9 @@ export default function TransactionFormContainer({
       parts={parts}
       mainPartAmount={mainPartAmount}
       onPartsChange={setParts}
+      orderBucketOptions={orderBucketOptions}
+      orderCategoryOptions={orderCategoryOptions}
+      getComments={getComments}
       // Event handlers for basic transaction details
       onTypeChange={handleTypeChange}
       onAmountChange={handleAmountChange}

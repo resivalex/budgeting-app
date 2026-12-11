@@ -74,6 +74,9 @@ function StepByStepTransactionForm({
   parts,
   mainPartAmount,
   onPartsChange,
+  orderBucketOptions,
+  orderCategoryOptions,
+  getComments,
 }: {
   // Functional components
   AccountSelect: FC<{
@@ -115,6 +118,9 @@ function StepByStepTransactionForm({
   onBucketFromChange: (bucketFrom: string) => void
   onBucketToChange: (bucketTo: string) => void
   onPartsChange: (parts: PartDraft[]) => void
+  orderBucketOptions: (category: string) => SelectOption[]
+  orderCategoryOptions: (bucketId: string) => SelectOption[]
+  getComments: (category: string) => string[]
 
   // Save event
   isValid: boolean
@@ -348,17 +354,19 @@ function StepByStepTransactionForm({
       BucketToStep={BucketToStep}
       CommentStep={CommentStep}
       DatetimeStep={DatetimeStep}
-      PartsSection={
+      PartsStep={(stepProps) =>
         type !== '' && (
           <Parts
             type={type}
             parts={parts}
             mainPartAmount={mainPartAmount}
             currency={currency}
-            budgetOptions={budgetNameOptions}
             allBucketOptions={allBucketOptions}
-            categoryOptions={categoryOptions}
+            orderBucketOptions={orderBucketOptions}
+            orderCategoryOptions={orderCategoryOptions}
+            getComments={getComments}
             onChange={onPartsChange}
+            {...stepProps}
           />
         )
       }
