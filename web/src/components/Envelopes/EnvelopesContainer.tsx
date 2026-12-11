@@ -9,7 +9,7 @@ import {
   transactionsAggregationsAtom,
   transactionsAtom,
 } from '@/state'
-import { BucketsDomain, buildEnvelopes } from '@/domain'
+import { buildEnvelopes } from '@/domain'
 import { MoveDTO } from '@/types'
 import Envelopes from './Envelopes'
 
@@ -38,8 +38,8 @@ export default function EnvelopesContainer({ onSave, onDelete }: Props) {
         moves,
         externalAccountIds,
         commonBucketIds: spendingLimits.commonBucketIds,
-        mainCurrency,
-        latestRates: BucketsDomain.buildLatestRates(currencyConfigs, mainCurrency),
+        currencyConfigs,
+        viewCurrency: mainCurrency,
       }),
     [
       buckets,
