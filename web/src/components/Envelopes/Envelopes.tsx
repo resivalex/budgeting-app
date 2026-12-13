@@ -95,7 +95,10 @@ export default function Envelopes({
                     {money(e.balance, e.currency)}
                   </span>
                 </div>
-                {currencyOpen === e.id && (
+                {currencyOpen === e.id && e.accounts.length > 0 && (
+                  <p className="is-size-7 has-text-grey mt-2">Счета: {e.accounts.join(', ')}</p>
+                )}
+                {currencyOpen === e.id && e.accounts.length === 0 && (
                   <div className="is-flex is-align-items-center mt-2">
                     <span className="is-size-7 has-text-grey mr-2">Валюта конверта</span>
                     <div className="select is-small">
@@ -182,11 +185,14 @@ function MoveForm({
     <div className="select is-small is-fullwidth">
       <select value={draft[field]} onChange={set(field)}>
         <option value="">—</option>
-        {buckets.map((b) => (
-          <option key={b.id} value={b.id}>
-            {b.name}
-          </option>
-        ))}
+        {/* a bound envelope gets money only through its accounts */}
+        {buckets
+          .filter((b) => !b.accounts?.length)
+          .map((b) => (
+            <option key={b.id} value={b.id}>
+              {b.name}
+            </option>
+          ))}
       </select>
     </div>
   )

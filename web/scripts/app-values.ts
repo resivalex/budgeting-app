@@ -160,6 +160,7 @@ const envelopeViews = buildEnvelopes({
   externalAccountIds,
   spendingLimits,
   currencyConfigs,
+  accountProperties,
   fallbackCurrency: currencies[0] ?? '',
 }).map((e) => ({ name: e.name, currency: e.currency, balance: fmt(e.balance) }))
 

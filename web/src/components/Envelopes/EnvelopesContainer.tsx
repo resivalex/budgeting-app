@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { useAtom, useAtomValue } from 'jotai'
 import {
+  accountPropertiesAtom,
   bucketsAtom,
   currencyConfigsAtom,
   externalAccountIdsAtom,
@@ -27,6 +28,7 @@ export default function EnvelopesContainer({ onSave, onDelete }: Props) {
   const spendingLimits = useAtomValue(spendingLimitsAtom)
   const currencyConfigs = useAtomValue(currencyConfigsAtom)
   const externalAccountIds = useAtomValue(externalAccountIdsAtom)
+  const accountProperties = useAtomValue(accountPropertiesAtom)
   const currencies = useAtomValue(transactionsAggregationsAtom).currencies
 
   const mainCurrency = currencies[0] || ''
@@ -40,6 +42,7 @@ export default function EnvelopesContainer({ onSave, onDelete }: Props) {
         externalAccountIds,
         spendingLimits,
         currencyConfigs,
+        accountProperties: accountProperties ?? { accounts: [] },
         fallbackCurrency: mainCurrency,
       }),
     [
@@ -49,6 +52,7 @@ export default function EnvelopesContainer({ onSave, onDelete }: Props) {
       externalAccountIds,
       spendingLimits,
       currencyConfigs,
+      accountProperties,
       mainCurrency,
     ],
   )
