@@ -17,6 +17,7 @@ export function mergeAccountDetailsAndProperties(
       currency: account.currency,
       balance: accountDetail?.balance ?? 0,
       color: account.color,
+      groups: account.groups,
     })
   })
   accountDetails.forEach((detail) => {

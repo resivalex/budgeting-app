@@ -4,4 +4,5 @@ export interface ColoredAccountDetailsDTO {
   currency: string
   balance: number
   color: string
+  groups?: Record<string, string>
 }
