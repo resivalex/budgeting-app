@@ -23,4 +23,5 @@ export function formatFinancialAmount(amount: number, maxDecimals = 0): string {
   })
     .format(amount)
     .replace(/,/g, ' ')
+    .replace(/^-(?=0$)/, '') // a tiny negative rounds to "-0"
 }
