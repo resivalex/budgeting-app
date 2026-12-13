@@ -90,7 +90,7 @@ export default function Home({
         groups.map((g) => (
           <div key={g.name} className="pt-2">
             <h2 className="title is-6 mb-1">
-              {g.name} — ≈ {formatFinancialAmount(g.total)} {convertCurrencyCodeToSymbol(currency)}
+              {g.name} — {formatFinancialAmount(g.total)} {convertCurrencyCodeToSymbol(currency)}
             </h2>
             <AccountCards accounts={g.accounts} />
           </div>
