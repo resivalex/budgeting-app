@@ -2,7 +2,7 @@
 
 ## Overview
 
-Hooks expose business capabilities to UI components: transaction management, background sync, settings, budgets, and form support.
+Hooks expose business capabilities to UI components: transaction management, background sync, settings, month plans, and form support.
 
 ## Features
 

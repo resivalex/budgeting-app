@@ -4,9 +4,11 @@ import {
   CurrencyConfigsDTO,
   BucketsDTO,
   BucketDTO,
+  TimeZonesDTO,
 } from '@/types'
 import { DbService } from '@/services'
-import { convertToLocaleTime } from '@/utils'
+import { convertToUtcTime } from '@/utils/date-utils'
+import { MonthCalendar, shiftMonth } from '@/utils/month-calendar'
 import _ from 'lodash'
 import { BucketPosting, DEFAULT_BUCKET_ID, getBucketPostings } from './BucketPostings'
 
@@ -20,7 +22,6 @@ interface MonthSpendingLimit {
   currency: string
   amount: number
   breakdown: string
-  isEditable: boolean
 }
 
 export interface BudgetResult {
@@ -33,7 +34,6 @@ export interface BudgetResult {
   categories: string[]
   transactions: TransactionDTO[]
   spentAmount: number
-  isEditable: boolean
 }
 
 class BudgetsDomain {
@@ -55,21 +55,43 @@ class BudgetsDomain {
     return this.dbService.getCurrencyConfigs()
   }
 
+  async loadTimeZones(): Promise<TimeZonesDTO> {
+    return this.dbService.getTimeZones()
+  }
+
+  // Before the month starts the plan is edited in place. Once it has started, every edit
+  // is an adjustment with a reason, and the currency stays.
   async updateBudgetItem(
     monthDate: string,
     bucketId: string,
     currency: string,
     amount: number,
+    reason: string,
+    calendar: MonthCalendar,
   ): Promise<SpendingLimitsDTO> {
+    const currentMonth = calendar.currentMonth()
+    if (monthDate < currentMonth) {
+      throw new Error(`The plan of a past month is read-only: ${monthDate}`)
+    }
     const spendingLimits = await this.dbService.getSpendingLimits()
 
-    const limit = spendingLimits.limits.find((l) => l.bucketId === bucketId)
+    let limit = spendingLimits.limits.find((l) => l.bucketId === bucketId)
     if (!limit) {
-      throw new Error(`Unknown limit bucket: ${bucketId}`)
+      limit = { bucketId, categories: [], monthLimits: [] }
+      spendingLimits.limits.push(limit)
     }
 
     const existingMonth = limit.monthLimits.find((ml) => ml.date === monthDate)
-    if (existingMonth) {
+    if (existingMonth && monthDate === currentMonth) {
+      const change = _.round(amount - existingMonth.amount, 2)
+      if (change === 0) return spendingLimits
+      if (!reason.trim()) throw new Error('An adjustment needs a reason')
+      existingMonth.adjustments = [
+        ...(existingMonth.adjustments ?? []),
+        { datetime: convertToUtcTime(new Date()), amount: change, comment: reason.trim() },
+      ]
+      existingMonth.amount = amount
+    } else if (existingMonth) {
       existingMonth.currency = currency
       existingMonth.amount = amount
     } else {
@@ -86,9 +108,12 @@ class BudgetsDomain {
     currencyConfigs: CurrencyConfigsDTO,
     buckets: BucketsDTO,
     monthDate: string,
+    calendar: MonthCalendar,
   ): BudgetResult[] {
-    const monthCurrencyConfig = currencyConfigs.monthCurrencyConfigs.find(
-      (c) => c.date === monthDate,
+    // the next month has no rates of its own yet: the latest known ones
+    const monthCurrencyConfig = _.maxBy(
+      currencyConfigs.monthCurrencyConfigs.filter((c) => c.date <= monthDate),
+      (c) => c.date,
     )
     if (!monthCurrencyConfig) {
       return []
@@ -98,7 +123,7 @@ class BudgetsDomain {
     const bucketMap = new Map<string, BucketDTO>(buckets.buckets.map((b) => [b.id, b]))
 
     const currencyWeights = this.buildCurrencyWeights(currencyConfig)
-    const monthTransactions = this.filterMonthTransactions(transactions, monthDate)
+    const monthTransactions = this.filterMonthTransactions(transactions, monthDate, calendar)
     const monthSpendingLimits = this.extractMonthSpendingLimits(
       spendingLimits,
       bucketMap,
@@ -138,7 +163,6 @@ class BudgetsDomain {
         amount: 0,
         breakdown: '',
         categories: [],
-        isEditable: false,
       },
       currencyWeights,
       (posting) => posting.bucketId !== DEFAULT_BUCKET_ID,
@@ -162,46 +186,26 @@ class BudgetsDomain {
           this.convertCurrency(b.spentAmount, b.currency, totalLimit.currency, currencyWeights),
         0,
       ),
-      isEditable: totalLimit.isEditable,
     }
 
     return [totalBudget, ...commonBudgets, ...nonCommonBudgets, restBudget]
   }
 
-  getAvailableMonths(spendingLimits: SpendingLimitsDTO): string[] {
-    const availableMonths: string[] = []
-    spendingLimits.limits.forEach((spendingLimit) => {
-      spendingLimit.monthLimits.forEach((monthLimit) => {
-        if (!availableMonths.includes(monthLimit.date)) {
-          availableMonths.push(monthLimit.date)
-        }
-      })
-    })
-    return _.sortBy(availableMonths, (date) => new Date(date).getTime())
+  // Every month with a plan, plus the current and the next one.
+  getAvailableMonths(spendingLimits: SpendingLimitsDTO, calendar: MonthCalendar): string[] {
+    const currentMonth = calendar.currentMonth()
+    const planned = spendingLimits.limits.flatMap((l) => l.monthLimits.map((m) => m.date))
+    return _.uniq([...planned, currentMonth, shiftMonth(currentMonth, 1)]).sort()
   }
 
-  calculateExpectationRatio(selectedMonth: string): number | null {
-    const currentDate = new Date()
-    const selectedMonthDate = new Date(selectedMonth)
+  // How much of the month has passed; null for any month but the current one.
+  calculateExpectationRatio(selectedMonth: string, calendar: MonthCalendar): number | null {
+    if (selectedMonth !== calendar.currentMonth()) return null
 
-    if (currentDate.getMonth() !== selectedMonthDate.getMonth()) {
-      return null
-    }
-
-    const selectedMonthFirstDay = new Date(
-      selectedMonthDate.getFullYear(),
-      selectedMonthDate.getMonth(),
-      1,
-    )
-    const nextMonthFirstDay = new Date(
-      selectedMonthDate.getFullYear(),
-      selectedMonthDate.getMonth() + 1,
-      1,
-    )
-    const millisecondsInMonth = nextMonthFirstDay.getTime() - selectedMonthFirstDay.getTime()
-    const millisecondsFromSelectedMonth = currentDate.getTime() - selectedMonthFirstDay.getTime()
-
-    return millisecondsFromSelectedMonth / millisecondsInMonth
+    const time = (datetime: string) => new Date(datetime.replace(' ', 'T') + 'Z').getTime()
+    const start = time(calendar.startOf(selectedMonth))
+    const end = time(calendar.startOf(shiftMonth(selectedMonth, 1)))
+    return (Date.now() - start) / (end - start)
   }
 
   private buildCurrencyWeights(currencyConfig: {
@@ -227,19 +231,15 @@ class BudgetsDomain {
   private filterMonthTransactions(
     transactions: TransactionDTO[],
     monthDate: string,
+    calendar: MonthCalendar,
   ): TransactionDTO[] {
-    const monthDateObject = new Date(monthDate)
     return transactions.filter((transaction) => {
       if (
         !getBucketPostings(transaction).some((posting) => posting.bucketId !== DEFAULT_BUCKET_ID)
       ) {
         return false
       }
-      const transactionDate = new Date(convertToLocaleTime(transaction.datetime))
-      return (
-        transactionDate.getMonth() === monthDateObject.getMonth() &&
-        transactionDate.getFullYear() === monthDateObject.getFullYear()
-      )
+      return calendar.monthOf(transaction.datetime) === monthDate
     })
   }
 
@@ -269,7 +269,6 @@ class BudgetsDomain {
         currency: monthLimit.currency,
         amount: monthLimit.amount,
         breakdown: monthLimit.breakdown,
-        isEditable: true,
       }
     })
     return monthSpendingLimitsWithNulls.filter(
@@ -291,7 +290,6 @@ class BudgetsDomain {
       currency: mainCurrency,
       amount: 0,
       breakdown: '',
-      isEditable: false,
     }
     monthSpendingLimits
       .filter((sl) => commonBucketIds.has(sl.bucketId))
@@ -323,7 +321,6 @@ class BudgetsDomain {
       categories: spendingLimit.categories,
       transactions: [],
       spentAmount: 0,
-      isEditable: spendingLimit.isEditable,
     }
 
     transactions.forEach((transaction) => {

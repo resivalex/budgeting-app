@@ -102,6 +102,7 @@ function FormLayout({
   type,
   bucketFrom,
   bucketTo,
+  canChooseSource,
   AmountStep,
   CurrencyStep,
   TypeStep,
@@ -120,6 +121,7 @@ function FormLayout({
   type: TransactionType | ''
   bucketFrom: string
   bucketTo: string
+  canChooseSource: boolean
   AmountStep: (props: AmountStepProps) => React.ReactNode
   CurrencyStep: (props: CurrencyStepProps) => React.ReactNode
   TypeStep: (props: TypeStepProps) => React.ReactNode
@@ -140,11 +142,13 @@ function FormLayout({
   const combineAmountAndCurrency = currentStep !== amountStep && currentStep !== currencyStep
 
   // The envelope a transfer takes from or puts into: a link while it is the wallet.
-  // Expense and income take theirs from the budget; old records that have one still show it.
+  // An expense is paid by the envelope of its budget unless another one is chosen here.
+  // An income goes where its budget says; old records that have an envelope still show it.
   const storageBucket = (
     step: string,
     value: string,
     label: string,
+    hasLink: boolean,
     Step: (props: BucketFromStepProps) => React.ReactNode,
   ) =>
     value !== 'default' || currentStep === step ? (
@@ -154,7 +158,7 @@ function FormLayout({
         onComplete: collapseStep,
         onCollapse: collapseStep,
       })
-    ) : type === 'transfer' ? (
+    ) : hasLink ? (
       <button
         type="button"
         className="button is-ghost is-small px-0"
@@ -164,8 +168,15 @@ function FormLayout({
       </button>
     ) : null
   const fromStorage = () =>
-    storageBucket(bucketFromStep, bucketFrom, 'из назначения', BucketFromStep)
-  const toStorage = () => storageBucket(bucketToStep, bucketTo, 'в назначение', BucketToStep)
+    storageBucket(
+      bucketFromStep,
+      bucketFrom,
+      'из конверта',
+      type === 'transfer' || canChooseSource,
+      BucketFromStep,
+    )
+  const toStorage = () =>
+    storageBucket(bucketToStep, bucketTo, 'в конверт', type === 'transfer', BucketToStep)
 
   return (
     <div className="field p-2">

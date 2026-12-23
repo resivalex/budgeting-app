@@ -6,13 +6,14 @@ Main application shell providing authentication, navigation, data synchronizatio
 
 ## Navigation
 
-| Path                           | Screen                |
-| ------------------------------ | --------------------- |
-| `/`                            | Home dashboard        |
-| `/transactions`                | Transaction list      |
-| `/budgets`                     | Budget overview       |
-| `/add`                         | Add transaction form  |
-| `/transactions/:transactionId` | Edit transaction form |
+| Path                           | Screen                 |
+| ------------------------------ | ---------------------- |
+| `/`                            | Home dashboard         |
+| `/transactions`                | Transaction list       |
+| `/envelopes`                   | Plans and envelopes    |
+| `/budgets`                     | Redirects to envelopes |
+| `/add`                         | Add transaction form   |
+| `/transactions/:transactionId` | Edit transaction form  |
 
 ## User Workflows
 

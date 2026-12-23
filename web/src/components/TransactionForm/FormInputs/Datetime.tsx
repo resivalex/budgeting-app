@@ -7,6 +7,7 @@ import ru from 'date-fns/locale/ru'
 
 interface Props {
   datetime: Date
+  note: string
   isExpanded: boolean
   onDatetimeChange: (datetime: Date | null) => void
   onExpand: () => void
@@ -21,7 +22,13 @@ const SelectedDateTime = styled.div`
   font-size: 0.8rem;
 `
 
-export default function Datetime({ datetime, isExpanded, onDatetimeChange, onExpand }: Props) {
+export default function Datetime({
+  datetime,
+  note,
+  isExpanded,
+  onDatetimeChange,
+  onExpand,
+}: Props) {
   if (!isExpanded) {
     return (
       <div className="field" onClick={onExpand}>
@@ -29,6 +36,7 @@ export default function Datetime({ datetime, isExpanded, onDatetimeChange, onExp
           Дата и время
         </DateTimeLabel>
         <SelectedDateTime>{datetime ? convertToLocaleTime(datetime) : 'Select'}</SelectedDateTime>
+        {note && <p className="help">{note}</p>}
       </div>
     )
   }
@@ -51,6 +59,7 @@ export default function Datetime({ datetime, isExpanded, onDatetimeChange, onExp
             }}
           />
         </LocalizationProvider>
+        {note && <p className="help">{note}</p>}
       </div>
     </div>
   )

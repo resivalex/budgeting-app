@@ -1,12 +1,11 @@
 import { useRef, forwardRef, useImperativeHandle, useMemo, FC, Ref } from 'react'
-import { Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes } from 'react-router-dom'
 import Status from './Status'
 import NotFound from './NotFound'
 import Notification from './Notification'
 import Menu from './Menu'
 import { HomeContainer } from '@/components/Home'
 import { TransactionFormContainer } from '@/components/TransactionForm'
-import { BudgetsContainer } from '../Budgets'
 import { EnvelopesContainer } from '../Envelopes'
 import { MoveDTO, TransactionDTO, TransactionsAggregations } from '@/types'
 import { appVersion } from '@/version'
@@ -183,18 +182,16 @@ export default function App({
                 />
               }
             />
+            <Route path="/budgets" element={<Navigate to="/envelopes" replace />} />
             <Route
-              path="/budgets"
+              path="/envelopes"
               element={
-                <BudgetsContainer
-                  transactionAggregations={transactionAggregations}
+                <EnvelopesContainer
+                  onSave={onSaveMove}
+                  onDelete={onDeleteMove}
                   onTransactionRemove={onRemoveTransaction}
                 />
               }
-            />
-            <Route
-              path="/envelopes"
-              element={<EnvelopesContainer onSave={onSaveMove} onDelete={onDeleteMove} />}
             />
             <Route
               path="/review"

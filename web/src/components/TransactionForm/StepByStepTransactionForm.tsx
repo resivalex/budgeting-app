@@ -1,4 +1,4 @@
-import { FC, useState, Ref, useCallback, useEffect } from 'react'
+import { FC, useState, Ref, useCallback } from 'react'
 import { convertCurrencyCodeToSymbol, formatFinancialAmount, TransactionType } from '@/utils'
 import { ColoredAccountDetailsDTO } from '@/types'
 import {
@@ -70,6 +70,9 @@ function StepByStepTransactionForm({
   onBucketFromChange,
   onBucketToChange,
   allBucketOptions,
+  sourceBucketOptions,
+  canChooseSource,
+  datetimeNote,
   parts,
   mainPartAmount,
   onPartsChange,
@@ -102,6 +105,9 @@ function StepByStepTransactionForm({
   payees: string[]
   comments: string[]
   allBucketOptions: SelectOption[]
+  sourceBucketOptions: SelectOption[] // envelopes that can pay for an expense
+  canChooseSource: boolean
+  datetimeNote: string
   parts: PartDraft[]
   mainPartAmount: number | null
 
@@ -260,13 +266,13 @@ function StepByStepTransactionForm({
     return (
       <BudgetName
         budgetName={bucketFrom}
-        budgetNameOptions={allBucketOptions}
+        budgetNameOptions={type === 'expense' ? sourceBucketOptions : allBucketOptions}
         onBudgetNameChange={onBucketFromChange}
         isExpanded={isExpanded}
         onExpand={onExpand}
         onComplete={onComplete}
         onCollapse={onCollapse}
-        label="Из назначения"
+        label="Из конверта"
       />
     )
   }
@@ -281,7 +287,7 @@ function StepByStepTransactionForm({
         onExpand={onExpand}
         onComplete={onComplete}
         onCollapse={onCollapse}
-        label="В назначение"
+        label="В конверт"
       />
     )
   }
@@ -304,6 +310,7 @@ function StepByStepTransactionForm({
     return (
       <Datetime
         datetime={datetime}
+        note={datetimeNote}
         onDatetimeChange={onDatetimeChange}
         isExpanded={isExpanded}
         onExpand={onExpand}
@@ -326,6 +333,7 @@ function StepByStepTransactionForm({
       type={type}
       bucketFrom={bucketFrom}
       bucketTo={bucketTo}
+      canChooseSource={canChooseSource}
       AmountStep={AmountStep}
       CurrencyStep={CurrencyStep}
       TypeStep={TypeStep}

@@ -13,7 +13,10 @@ The form guides users through fields one at a time. See [FormInputs PRD](./FormI
 Supports income, expense, and transfer types. For transaction type derivation rules, see [Domain PRD](../../domain/PRD.md).
 
 - **Transfer**: Origin and destination accounts are independent and may be equal.
-- **Storage bucket**: optional «из назначения» and «в назначение» of a transfer, hidden behind a link while it is the default bucket. Expense and income take their envelope from the budget; the field shows there only on records that already have it.
+- **Envelope of a transfer**: optional «из конверта» and «в конверт», hidden behind a link while it is the wallet.
+- **Envelope of an expense**: by default the envelope of its budget pays. The link «+ из конверта» chooses another one. Envelopes bound to accounts are not offered, and the link is hidden when paying from a bound account.
+- **Envelope of an income**: comes from the budget; the field shows only on records that already have it.
+- **Month note**: «Учитывается в …» appears under the date when the budget month differs from the phone's.
 
 ## Field Visibility by Type
 

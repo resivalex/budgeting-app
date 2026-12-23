@@ -11,6 +11,10 @@ import {
 } from 'react'
 import { v4 as uuidv4 } from 'uuid'
 import _ from 'lodash'
+import dayjs from 'dayjs'
+import ruLocale from 'dayjs/locale/ru'
+import { useAtomValue } from 'jotai'
+import { monthCalendarAtom } from '@/state'
 import { TransactionDTO } from '@/types'
 import {
   convertToLocaleTime,
@@ -23,6 +27,8 @@ import StepByStepTransactionForm from './StepByStepTransactionForm'
 import { PartDraft } from './FormInputs'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useTransactionFormDomain } from '@/hooks'
+
+dayjs.locale(ruLocale)
 
 export default function TransactionFormContainer({
   LimitedAccountSelect,
@@ -61,6 +67,8 @@ export default function TransactionFormContainer({
     spendingLimits,
     domain,
   } = useTransactionFormDomain()
+
+  const calendar = useAtomValue(monthCalendarAtom)
 
   const navigate = useNavigate()
   const { transactionId } = useParams()
@@ -138,8 +146,7 @@ export default function TransactionFormContainer({
   }, [transactionId])
 
   const { availableCurrencies, availableColoredAccounts } = useMemo(
-    () =>
-      domain.getAvailableCurrenciesAndAccounts(currency, allCurrencies, coloredAccounts),
+    () => domain.getAvailableCurrenciesAndAccounts(currency, allCurrencies, coloredAccounts),
     [domain, currency, allCurrencies, coloredAccounts],
   )
 
@@ -361,8 +368,7 @@ export default function TransactionFormContainer({
   )
 
   const getComments = useCallback(
-    (forCategory: string) =>
-      domain.getCommentsByCategory(forCategory, transactions, allComments),
+    (forCategory: string) => domain.getCommentsByCategory(forCategory, transactions, allComments),
     [domain, transactions, allComments],
   )
 
@@ -407,6 +413,23 @@ export default function TransactionFormContainer({
 
   const viewDatetime = new Date(datetime)
 
+  // An expense can be paid by any envelope that is not bound to accounts; a bound account pays by itself.
+  const boundBuckets = buckets.buckets.filter((b) => b.accounts?.length)
+  const canChooseSource =
+    type === 'expense' && !boundBuckets.some((b) => b.accounts!.includes(accountFrom))
+  const sourceBucketOptions = bucketOptions
+    .filter((o) => o.value === bucketFrom || !boundBuckets.some((b) => b.id === o.value))
+    .map((o) => (o.value === 'default' ? { ...o, label: 'По бюджету' } : o))
+
+  // The phone and the place where the family lives can disagree on the month.
+  const budgetMonth = _.isNaN(viewDatetime.getTime())
+    ? ''
+    : calendar.monthOf(convertToUtcTime(viewDatetime))
+  const datetimeNote =
+    budgetMonth && budgetMonth !== dayjs(viewDatetime).format('YYYY-MM-01')
+      ? `Учитывается в ${dayjs(budgetMonth).format('D MMMM').slice(2, -1)}е`
+      : ''
+
   if (coloredAccounts.length === 0) {
     return null
   }
@@ -428,6 +451,9 @@ export default function TransactionFormContainer({
       bucketFrom={bucketFrom}
       bucketTo={bucketTo}
       allBucketOptions={allBucketOptions}
+      sourceBucketOptions={sourceBucketOptions}
+      canChooseSource={canChooseSource}
+      datetimeNote={datetimeNote}
       onAccountFromChange={handleAccountFromChange}
       onAccountToChange={handleAccountToChange}
       onBucketFromChange={handleBucketFromChange}

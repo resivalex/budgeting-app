@@ -98,8 +98,8 @@ export default function TransactionTile({
 export function describeStorage(t: TransactionDTO, resolveBucketName: (id: string) => string) {
   const { from, to } = getStorageBuckets(t)
   return [
-    from && `из назначения ${resolveBucketName(from)}`,
-    to && `в назначение ${resolveBucketName(to)}`,
+    from && `из конверта ${resolveBucketName(from)}`,
+    to && `в конверт ${resolveBucketName(to)}`,
   ]
     .filter(Boolean)
     .join(' · ')

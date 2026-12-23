@@ -22,9 +22,19 @@ The app stays in sync with the remote backend while remaining fully usable offli
 
 ### Budget Spending Calculation
 
-Spending is determined purely by `bucket_from`/`bucket_to` fields: `bucket_to` matching a budget increases its spent amount, `bucket_from` matching reduces it. A single transaction can affect two budgets simultaneously (e.g., a transfer between tracked buckets). Unassigned transactions appear in a "Другое" (Other) group. Transactions in unsupported currencies are listed in the budget but excluded from amount totals.
+Spent = expenses minus refunds. An expense counts on its `bucket_to`, an income reduces its `bucket_from`, a transfer spends nothing. `reallocations` parts split the amount between budgets. Unassigned transactions appear in a "Другое" (Other) group. Transactions in unsupported currencies are listed in the budget but excluded from amount totals.
 
-The shared implementation model is a bucket posting: every transaction produces one negative posting from `bucket_from` and one positive posting to `bucket_to`. Budget totals and bucket balances use those postings instead of reimplementing the debit/credit rule.
+### Envelopes
+
+- An expense is paid by the envelope of its budget. When `bucket_from` names another envelope, that one pays the whole amount, and the parts split only the budgets.
+- An account bound to an envelope wins over any bucket the record names.
+- Every record is converted at the rates of its own month.
+
+See [Envelopes PRD](../components/Envelopes/PRD.md) for plans and transfers.
+
+### Months and Time Zones
+
+`cfg:time_zones` lists where the family lived. A month starts at 00:00 of the 1st in that zone and lasts until the next month starts, so every record is in exactly one month on every phone. Without the setting the phone's zone is used. The transaction list and forms show the phone's time.
 
 ### Transaction Form
 

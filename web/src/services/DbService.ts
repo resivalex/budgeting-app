@@ -6,6 +6,7 @@ import {
   CurrencyConfigsDTO,
   BucketsDTO,
   MoveDTO,
+  TimeZonesDTO,
 } from '@/types'
 import PouchDB from 'pouchdb'
 
@@ -130,6 +131,7 @@ export default class DbService {
             currency: ml.currency,
             amount: ml.amount,
             breakdown: ml.breakdown ?? '',
+            ...(ml.adjustments?.length ? { adjustments: ml.adjustments } : {}),
           })),
         })),
       }
@@ -156,6 +158,20 @@ export default class DbService {
     }
   }
 
+  async getTimeZones(): Promise<TimeZonesDTO> {
+    try {
+      const doc = await this.localDB.get('cfg:time_zones')
+      return {
+        periods: (doc.value.periods || []).map((p: any) => ({
+          from: p.from,
+          timeZone: p.time_zone,
+        })),
+      }
+    } catch {
+      return { periods: [] }
+    }
+  }
+
   async saveBuckets(buckets: BucketsDTO): Promise<void> {
     const existing = await this.localDB.get('cfg:buckets').catch(() => null)
     await this.localDB.put({ _id: 'cfg:buckets', kind: 'setting', ...existing, value: buckets })
@@ -173,6 +189,7 @@ export default class DbService {
           currency: ml.currency,
           amount: ml.amount,
           breakdown: ml.breakdown,
+          ...(ml.adjustments?.length ? { adjustments: ml.adjustments } : {}),
         })),
       })),
     }

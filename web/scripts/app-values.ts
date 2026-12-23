@@ -4,9 +4,10 @@
 //   docker exec -i budgeting_app__web__dev sh -c 'cd /app && npx esbuild scripts/app-values.ts --bundle --platform=node --log-level=warning --outfile=/tmp/app-values.cjs && TZ=Europe/Belgrade node /tmp/app-values.cjs' < data/baseline-2026-12-11/dump.json > values.json
 import { readFileSync } from 'fs'
 import BudgetsDomain from '@/domain/BudgetsDomain'
-import { buildEnvelopes } from '@/domain/EnvelopesDomain'
+import { buildEnvelopeMonth, buildEnvelopes, FIRST_TRANSFER_MONTH } from '@/domain/EnvelopesDomain'
 import TransactionAggregator from '@/services/TransactionAggregator'
 import { mergeAccountDetailsAndProperties } from '@/utils/account-coloring'
+import { createMonthCalendar } from '@/utils/month-calendar'
 import type {
   AccountPropertiesDTO,
   BucketsDTO,
@@ -48,6 +49,7 @@ const spendingLimits: SpendingLimitsDTO = {
       currency: ml.currency,
       amount: ml.amount,
       breakdown: ml.breakdown ?? '',
+      ...(ml.adjustments?.length ? { adjustments: ml.adjustments } : {}),
     })),
   })),
 }
@@ -63,13 +65,20 @@ const currencyConfigs: CurrencyConfigsDTO = {
   ),
 }
 
+const calendar = createMonthCalendar({
+  periods: (cfg('time_zones', {}).periods || []).map((p: any) => ({
+    from: p.from,
+    timeZone: p.time_zone,
+  })),
+})
+
 // «Счета»: useColoredAccounts + HomeContainer
 const accountDetails = new TransactionAggregator(transactions).getAccountDetails()
 const accounts = mergeAccountDetailsAndProperties(accountDetails, accountProperties)
   .filter((a) => Math.abs(a.balance) >= 1e-6)
   .map((a) => ({ name: a.name, currency: a.currency, balance: fmt(a.balance) }))
 
-// «Бюджеты»: every month that has limits; a month without a currency config shows nothing
+// «Бюджеты»: every month that has limits; a month older than the currency configs shows nothing
 const budgetsDomain = BudgetsDomain.prototype
 const months = [
   ...new Set(spendingLimits.limits.flatMap((l) => l.monthLimits.map((m) => m.date))),
@@ -82,9 +91,12 @@ for (const month of months) {
     currencyConfigs,
     buckets,
     month,
+    calendar,
   )
   if (results.length === 0) continue
-  const config = currencyConfigs.monthCurrencyConfigs.find((c) => c.date === month)!.config
+  const config = currencyConfigs.monthCurrencyConfigs
+    .filter((c) => c.date <= month)
+    .reduce((a, b) => (b.date > a.date ? b : a)).config
   const weights: Record<string, number> = { [config.mainCurrency]: 1 }
   config.conversionRates.forEach((r) => (weights[r.currency] = 1 / r.rate))
   const base =
@@ -111,7 +123,7 @@ for (const month of months) {
 const currencies = [...new Set(transactions.map((t) => t.currency))].sort()
 
 // «Конверты»: each envelope in its own currency; every record at the rates of its month
-const envelopeViews = buildEnvelopes({
+const envelopeParams = {
   buckets,
   transactions,
   moves,
@@ -119,8 +131,38 @@ const envelopeViews = buildEnvelopes({
   currencyConfigs,
   accountProperties,
   fallbackCurrency: currencies[0] ?? '',
-}).map((e) => ({ name: e.name, currency: e.currency, balance: fmt(e.balance) }))
+  calendar,
+}
+const envelopeViews = buildEnvelopes(envelopeParams).map((e) => ({
+  name: e.name,
+  currency: e.currency,
+  balance: fmt(e.balance),
+}))
+
+// «Конверты» by month, from the first month filled by plan
+const envelopeMonths = Object.fromEntries(
+  months
+    .filter((month) => month >= FIRST_TRANSFER_MONTH)
+    .map((month) => [
+      month,
+      buildEnvelopeMonth(envelopeParams, month).map((e) => ({
+        name: e.name,
+        opening: fmt(e.opening),
+        income: fmt(e.income),
+        planned: fmt(e.planned),
+        moved: fmt(e.moved),
+        spent: fmt(e.spent),
+        available: fmt(e.available),
+        to_transfer: e.toTransfer === null ? null : fmt(e.toTransfer),
+        operations: e.operations.map((o) => o.id).sort(),
+      })),
+    ]),
+)
 
 console.log(
-  JSON.stringify({ accounts, budgets, envelopes: envelopeViews }, null, 1),
+  JSON.stringify(
+    { accounts, budgets, envelopes: envelopeViews, envelope_months: envelopeMonths },
+    null,
+    1,
+  ),
 )

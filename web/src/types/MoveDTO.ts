@@ -8,4 +8,5 @@ export interface MoveDTO {
   amount: string
   currency: string
   comment: string
+  plan?: true // fills an envelope up to its month plan (or returns the excess)
 }

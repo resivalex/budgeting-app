@@ -1,6 +1,12 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { useAtom, useAtomValue } from 'jotai'
-import { spendingLimitsAtom, currencyConfigsAtom, transactionsAtom, bucketsAtom } from '@/state'
+import {
+  spendingLimitsAtom,
+  currencyConfigsAtom,
+  transactionsAtom,
+  bucketsAtom,
+  monthCalendarAtom,
+} from '@/state'
 import { BudgetsDomain, BudgetResult } from '@/domain'
 import { DbService } from '@/services'
 
@@ -14,10 +20,14 @@ interface UseBudgetsDomainReturn {
   availableMonths: string[]
   selectedMonth: string
   expectationRatio: number | null
-  commonBucketIds: string[]
   currencyWeights: CurrencyWeight[]
   setSelectedMonth: (month: string) => void
-  updateBudgetItem: (bucketId: string, currency: string, amount: number) => Promise<void>
+  updateBudgetItem: (
+    bucketId: string,
+    currency: string,
+    amount: number,
+    reason: string,
+  ) => Promise<void>
 }
 
 export function useBudgetsDomain(dbService: DbService): UseBudgetsDomainReturn {
@@ -25,40 +35,42 @@ export function useBudgetsDomain(dbService: DbService): UseBudgetsDomainReturn {
   const currencyConfigs = useAtomValue(currencyConfigsAtom)
   const transactions = useAtomValue(transactionsAtom)
   const buckets = useAtomValue(bucketsAtom)
-  const [selectedMonth, setSelectedMonth] = useState<string>('')
+  const calendar = useAtomValue(monthCalendarAtom)
+  const [chosenMonth, setSelectedMonth] = useState<string>('')
+  const selectedMonth = chosenMonth || calendar.currentMonth()
 
   const budgetsDomain = useMemo(() => new BudgetsDomain(dbService), [dbService])
 
   const availableMonths = useMemo(
-    () => budgetsDomain.getAvailableMonths(spendingLimits),
-    [budgetsDomain, spendingLimits],
+    () => budgetsDomain.getAvailableMonths(spendingLimits, calendar),
+    [budgetsDomain, spendingLimits, calendar],
   )
 
-  // Auto-select the latest month when available months change
-  useEffect(() => {
-    if (availableMonths.length > 0 && !selectedMonth) {
-      setSelectedMonth(availableMonths[availableMonths.length - 1])
-    }
-  }, [availableMonths, selectedMonth])
-
   const budgets = useMemo(() => {
-    if (!selectedMonth) return []
     return budgetsDomain.calculateBudgets(
       transactions,
       spendingLimits,
       currencyConfigs,
       buckets,
       selectedMonth,
+      calendar,
     )
-  }, [budgetsDomain, transactions, spendingLimits, currencyConfigs, buckets, selectedMonth])
+  }, [
+    budgetsDomain,
+    transactions,
+    spendingLimits,
+    currencyConfigs,
+    buckets,
+    selectedMonth,
+    calendar,
+  ])
 
   const expectationRatio = useMemo(
-    () => budgetsDomain.calculateExpectationRatio(selectedMonth),
-    [budgetsDomain, selectedMonth],
+    () => budgetsDomain.calculateExpectationRatio(selectedMonth, calendar),
+    [budgetsDomain, selectedMonth, calendar],
   )
 
   const currencyWeights = useMemo(() => {
-    if (!selectedMonth) return []
     const monthConfig = currencyConfigs.monthCurrencyConfigs.find((c) => c.date === selectedMonth)
     if (!monthConfig) return []
 
@@ -80,16 +92,18 @@ export function useBudgetsDomain(dbService: DbService): UseBudgetsDomainReturn {
   }, [currencyConfigs, selectedMonth])
 
   const updateBudgetItem = useCallback(
-    async (bucketId: string, currency: string, amount: number) => {
+    async (bucketId: string, currency: string, amount: number, reason: string) => {
       const updated = await budgetsDomain.updateBudgetItem(
         selectedMonth,
         bucketId,
         currency,
         amount,
+        reason,
+        calendar,
       )
       setSpendingLimits(updated)
     },
-    [budgetsDomain, selectedMonth, setSpendingLimits],
+    [budgetsDomain, selectedMonth, setSpendingLimits, calendar],
   )
 
   return {
@@ -97,7 +111,6 @@ export function useBudgetsDomain(dbService: DbService): UseBudgetsDomainReturn {
     availableMonths,
     selectedMonth,
     expectationRatio,
-    commonBucketIds: spendingLimits.commonBucketIds,
     currencyWeights,
     setSelectedMonth,
     updateBudgetItem,
