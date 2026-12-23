@@ -47,10 +47,10 @@ export default function Buckets({
           </div>
         )}
       </div>
-      {buckets.length === 0 && (
+      {buckets.every((b) => b.balances.length === 0) && (
         <div className="has-text-centered has-text-grey my-4">Нет назначений</div>
       )}
-      {buckets.map((bucket) => (
+      {buckets.filter((b) => b.balances.length > 0).map((bucket) => (
         <div key={bucket.id} className="box my-2 py-0 pr-2 pl-0">
           <div className="is-flex is-align-content-stretch">
             <div
@@ -72,16 +72,9 @@ export default function Buckets({
                   )
                 })()}
               </div>
-              {bucket.balances.length === 0 ? (
-                <p className="has-text-grey is-size-7">Нет транзакций</p>
-              ) : (
                 <div>
                   {[...new Set(bucket.balances.map((b) => b.owner))]
-                    .sort((a, b) => {
-                      if (a === 'external') return 1
-                      if (b === 'external') return -1
-                      return a.localeCompare(b)
-                    })
+                    .sort((a, b) => a.localeCompare(b))
                     .map((owner) => {
                       const groupBalances = bucket.balances.filter((b) => b.owner === owner)
                       if (groupBalances.length === 0) return null
@@ -99,8 +92,8 @@ export default function Buckets({
                           </div>
                           {groupBalances.map((b) => {
                             const info = accountInfoMap.get(b.account)
-                            const displayName = b.account ? (info?.name ?? b.account) : 'Вовне'
-                            const dotColor = info?.color ?? (b.account ? '#cccccc' : '#ffffff')
+                            const displayName = info?.name ?? b.account
+                            const dotColor = info?.color ?? '#cccccc'
                             return (
                               <div
                                 key={`${b.account}\0${b.currency}`}
@@ -128,7 +121,6 @@ export default function Buckets({
                       )
                     })}
                 </div>
-              )}
             </div>
           </div>
         </div>

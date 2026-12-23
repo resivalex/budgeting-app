@@ -5,7 +5,7 @@ import {
   CurrencyConfigsDTO,
   TransactionDTO,
 } from '@/types'
-import { getBucketPostings } from './BucketPostings'
+import { getBoundBuckets, getBucketPostings, rebind } from './BucketPostings'
 
 export interface AccountBalance {
   account: string
@@ -192,11 +192,16 @@ class BucketsDomain {
       balanceMap.set(bucket.id, new Map())
     })
 
+    const bound = getBoundBuckets({ buckets })
+
     transactions.forEach((transaction) => {
       getBucketPostings(transaction).forEach((posting) => {
-        if (!posting.bucketId || !balanceMap.has(posting.bucketId)) return
+        // Only money on own accounts; '' is the outside world.
+        if (!posting.account || !posting.bucketId) return
+        const bucketId = rebind(bound, posting.bucketId, posting.account)
+        if (!balanceMap.has(bucketId)) return
 
-        const accountMap = balanceMap.get(posting.bucketId)!
+        const accountMap = balanceMap.get(bucketId)!
         const key = `${posting.account}\0${posting.currency}`
         accountMap.set(key, (accountMap.get(key) || 0) + (posting.amount || 0))
       })
@@ -222,8 +227,7 @@ class BucketsDomain {
         if (Math.abs(balance) < 1e-6) return
 
         const [account, currency] = key.split('\0')
-        // '' is the outside world
-        const owner = account ? (accountOwnerMap.get(account) ?? 'unknown') : 'external'
+        const owner = accountOwnerMap.get(account) ?? 'unknown'
         const converted = toMainCurrency(balance, currency)
         balances.push({ account, currency, balance, owner })
 

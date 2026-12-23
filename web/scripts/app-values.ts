@@ -138,7 +138,7 @@ for (const mainCurrency of currencies) {
         Object.entries(b.ownerTotals).map(([o, v]) => [o, v == null ? null : fmt(v)]),
       ),
       balances: b.balances.map((x) => ({
-        account: x.account ? (nameOf.get(x.account) ?? x.account) : `External ${x.currency}`,
+        account: nameOf.get(x.account) ?? x.account,
         currency: x.currency,
         balance: fmt(x.balance),
       })),
