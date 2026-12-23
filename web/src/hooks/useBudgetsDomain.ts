@@ -1,13 +1,22 @@
 import { useCallback, useMemo, useState } from 'react'
 import { useAtom, useAtomValue } from 'jotai'
 import {
+  accountPropertiesAtom,
+  movesAtom,
+  transactionsAggregationsAtom,
   spendingLimitsAtom,
   currencyConfigsAtom,
   transactionsAtom,
   bucketsAtom,
   monthCalendarAtom,
 } from '@/state'
-import { BudgetsDomain, BudgetResult } from '@/domain'
+import {
+  BudgetsDomain,
+  BudgetResult,
+  buildEnvelopeMonth,
+  EnvelopeMonth,
+  includeLeftovers,
+} from '@/domain'
 import { DbService } from '@/services'
 
 export interface CurrencyWeight {
@@ -16,6 +25,7 @@ export interface CurrencyWeight {
 }
 
 interface UseBudgetsDomainReturn {
+  envelopes: EnvelopeMonth[]
   budgets: BudgetResult[]
   availableMonths: string[]
   selectedMonth: string
@@ -26,6 +36,7 @@ interface UseBudgetsDomainReturn {
     bucketId: string,
     currency: string,
     amount: number,
+    topUp: boolean,
     reason: string,
   ) => Promise<void>
 }
@@ -36,6 +47,9 @@ export function useBudgetsDomain(dbService: DbService): UseBudgetsDomainReturn {
   const transactions = useAtomValue(transactionsAtom)
   const buckets = useAtomValue(bucketsAtom)
   const calendar = useAtomValue(monthCalendarAtom)
+  const moves = useAtomValue(movesAtom)
+  const accountProperties = useAtomValue(accountPropertiesAtom)
+  const fallbackCurrency = useAtomValue(transactionsAggregationsAtom).currencies[0] || ''
   const [chosenMonth, setSelectedMonth] = useState<string>('')
   const selectedMonth = chosenMonth || calendar.currentMonth()
 
@@ -46,10 +60,38 @@ export function useBudgetsDomain(dbService: DbService): UseBudgetsDomainReturn {
     [budgetsDomain, spendingLimits, calendar],
   )
 
+  const envelopes = useMemo(
+    () =>
+      buildEnvelopeMonth(
+        {
+          buckets,
+          transactions,
+          moves,
+          spendingLimits,
+          currencyConfigs,
+          accountProperties: accountProperties ?? { accounts: [] },
+          fallbackCurrency,
+          calendar,
+        },
+        selectedMonth,
+      ),
+    [
+      buckets,
+      transactions,
+      moves,
+      spendingLimits,
+      currencyConfigs,
+      accountProperties,
+      fallbackCurrency,
+      calendar,
+      selectedMonth,
+    ],
+  )
+
   const budgets = useMemo(() => {
     return budgetsDomain.calculateBudgets(
       transactions,
-      spendingLimits,
+      includeLeftovers(spendingLimits, envelopes, selectedMonth),
       currencyConfigs,
       buckets,
       selectedMonth,
@@ -59,6 +101,7 @@ export function useBudgetsDomain(dbService: DbService): UseBudgetsDomainReturn {
     budgetsDomain,
     transactions,
     spendingLimits,
+    envelopes,
     currencyConfigs,
     buckets,
     selectedMonth,
@@ -92,12 +135,13 @@ export function useBudgetsDomain(dbService: DbService): UseBudgetsDomainReturn {
   }, [currencyConfigs, selectedMonth])
 
   const updateBudgetItem = useCallback(
-    async (bucketId: string, currency: string, amount: number, reason: string) => {
+    async (bucketId: string, currency: string, amount: number, topUp: boolean, reason: string) => {
       const updated = await budgetsDomain.updateBudgetItem(
         selectedMonth,
         bucketId,
         currency,
         amount,
+        topUp,
         reason,
         calendar,
       )
@@ -107,6 +151,7 @@ export function useBudgetsDomain(dbService: DbService): UseBudgetsDomainReturn {
   )
 
   return {
+    envelopes,
     budgets,
     availableMonths,
     selectedMonth,

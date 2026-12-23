@@ -30,6 +30,7 @@ interface Props {
     bucketId: string,
     currency: string,
     amount: number,
+    topUp: boolean,
     reason: string,
   ) => Promise<void>
   onTransactionRemove: (id: string) => Promise<void>
@@ -76,6 +77,7 @@ export default function Envelopes({
   const budgetOf = new Map(budgets.map((b) => [b.bucketId, b]))
   const pending = month >= currentMonth ? others.filter(needsTransfer) : []
   const isForecast = month > currentMonth
+  const planned = others.filter((e) => e.allocated !== null)
 
   const monthOptions = availableMonths
     .map((m) => ({ value: m, label: dayjs(m).format('MMMM YYYY') }))
@@ -187,6 +189,17 @@ export default function Envelopes({
         />
       </div>
       <div className="box py-0 px-2" style={{ flex: 1, overflow: 'scroll' }}>
+        {planned.length > 0 && wallet && (
+          <div className="pt-2 px-2 is-flex is-justify-content-space-between">
+            <span>Распределено на {dayjs(month).format('MMMM')}</span>
+            <span className="has-text-weight-semibold">
+              {money(
+                planned.reduce((sum, e) => sum + e.allocated!, 0),
+                wallet.currency,
+              )}
+            </span>
+          </div>
+        )}
         {pending.length > 0 && wallet && (
           <div className="box my-2 py-2 px-2 is-flex is-justify-content-space-between is-align-items-center">
             <div>
@@ -361,7 +374,7 @@ function movement(e: EnvelopeMonth, rate: number, currency: string): string | nu
   }
   const moved = (e.planned + e.moved) / rate
   if (!isSeen(moved)) return null
-  return `остаток ${formatFinancialAmount(e.opening / rate)} · переведено ${signed(moved)}`
+  return `остаток ${formatFinancialAmount(e.opening / rate)} · ${e.isTopUp && moved > 0 ? 'добавлено' : 'переведено'} ${signed(moved)}`
 }
 
 // What to move so that the envelope starts the month with its plan.

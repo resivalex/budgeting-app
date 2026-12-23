@@ -223,8 +223,11 @@ export interface EnvelopeMonth extends EnvelopeInfo {
   available: number
   planRate: number | null // one unit of the plan's currency in the envelope's; null: no plan
   plan: MonthSpendingLimit | null
+  planTotal: number | null // the plan with the leftover, in the plan's currency
+  isTopUp: boolean // the mode of the plan; with no plan, of the latest one before
+  allocated: number | null // what the plan takes from the month's money, in the wallet's currency
   categories: string[]
-  toTransfer: number | null // plan − opening − planned; negative: the excess goes back to the wallet
+  toTransfer: number | null // plan − opening (a top-up: − 0) − planned; negative: the excess goes back to the wallet
   toTransferFromWallet: number | null // the same in the wallet's currency
   operations: EnvelopeOperation[] // newest first, moves (the start of the month) last, in the order of cards
 }
@@ -234,6 +237,12 @@ export function buildEnvelopeMonth(params: EnvelopesParams, month: string): Enve
   const { bound, convert, forEachDelta, infos } = prepare(params)
   const envelopes = infos.map((info): EnvelopeMonth => {
     const limit = params.spendingLimits.limits.find((l) => l.bucketId === info.id)
+    const plan = limit?.monthLimits.find((m) => m.date === month) ?? null
+    const earlier = (limit?.monthLimits ?? []).filter((m) => m.date < month)
+    const latest = earlier.reduce<MonthSpendingLimit | null>(
+      (a, b) => (a && a.date > b.date ? a : b),
+      null,
+    )
     return {
       ...info,
       opening: 0,
@@ -244,7 +253,10 @@ export function buildEnvelopeMonth(params: EnvelopesParams, month: string): Enve
       exchange: 0,
       available: 0,
       planRate: null,
-      plan: limit?.monthLimits.find((m) => m.date === month) ?? null,
+      plan,
+      planTotal: null,
+      isTopUp: (plan ?? latest)?.topUp ?? false,
+      allocated: null,
       categories: limit?.categories ?? [],
       toTransfer: null,
       toTransferFromWallet: null,
@@ -347,10 +359,18 @@ export function buildEnvelopeMonth(params: EnvelopesParams, month: string): Enve
 
   return envelopes.map((e) => {
     const plan = e.plan && convert(e.id, e.plan.amount, e.plan.currency, month)
-    const toTransfer = plan != null && isPlannable(e) ? plan - e.opening - e.planned : null
+    const planRate = e.plan && convert(e.id, 1, e.plan.currency, month)
+    const leftover = e.plan?.topUp ? e.opening : 0
+    const toTransfer =
+      plan != null && isPlannable(e) ? plan - (e.plan?.topUp ? 0 : e.opening) - e.planned : null
     return {
       ...e,
-      planRate: e.plan && convert(e.id, 1, e.plan.currency, month),
+      planRate,
+      planTotal: e.plan && e.plan.amount + (planRate ? leftover / planRate : 0),
+      allocated:
+        e.plan && isPlannable(e)
+          ? convert(DEFAULT_BUCKET_ID, e.plan.amount, e.plan.currency, month)
+          : null,
       toTransfer,
       toTransferFromWallet: toTransfer && convert(DEFAULT_BUCKET_ID, toTransfer, e.currency, month),
       operations: [...operations.get(e.id)!.values()]
@@ -363,6 +383,24 @@ export function buildEnvelopeMonth(params: EnvelopesParams, month: string): Enve
         ),
     }
   })
+}
+
+// The limits as budgets see them: a top-up of the month includes its leftover.
+export function includeLeftovers(
+  spendingLimits: SpendingLimitsDTO,
+  envelopes: EnvelopeMonth[],
+  month: string,
+): SpendingLimitsDTO {
+  const totals = new Map(envelopes.map((e) => [e.id, e.planTotal]))
+  return {
+    ...spendingLimits,
+    limits: spendingLimits.limits.map((l) => ({
+      ...l,
+      monthLimits: l.monthLimits.map((m) =>
+        m.topUp && m.date === month ? { ...m, amount: totals.get(l.bucketId) ?? m.amount } : m,
+      ),
+    })),
+  }
 }
 
 // The wallet fills the others; a bound envelope equals its accounts.

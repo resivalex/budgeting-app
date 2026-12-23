@@ -32,6 +32,7 @@ interface Props {
     bucketId: string,
     currency: string,
     amount: number,
+    topUp: boolean,
     reason: string,
   ) => Promise<void>
   onTransactionRemove: (id: string) => Promise<void>
@@ -262,18 +263,21 @@ function Plan({
   const [isEditing, setIsEditing] = useState(false)
   const [amount, setAmount] = useState(plan ? `${plan.amount}` : '')
   const [currency, setCurrency] = useState(plan?.currency ?? e.currency)
+  const [topUp, setTopUp] = useState(e.isTopUp)
   const [reason, setReason] = useState('')
   const [isSaving, setIsSaving] = useState(false)
 
   const newAmount = parseFloat(amount.replace(',', '.'))
   const isValid =
-    newAmount >= 0 && (!isAdjustment || (newAmount !== plan.amount && reason.trim() !== ''))
+    // a negative top-up returns money to the wallet
+    (topUp ? !isNaN(newAmount) : newAmount >= 0) &&
+    (!isAdjustment || (newAmount !== plan.amount && reason.trim() !== ''))
   const adjustments = plan?.adjustments ?? []
 
   async function save() {
     setIsSaving(true)
     try {
-      await onPlanChange(e.id, currency, newAmount, reason)
+      await onPlanChange(e.id, currency, newAmount, topUp, reason)
       setReason('')
       setIsEditing(false)
     } finally {
@@ -306,13 +310,23 @@ function Plan({
               ))}
             </>
           )}
-          <div className="is-flex is-justify-content-space-between has-text-weight-semibold">
-            <span>План</span>
-            <span>{money(plan.amount, plan.currency)}</span>
-          </div>
-          <p className="is-size-7 has-text-grey">
-            Сколько должно быть в конверте на месяц вместе с остатком
-          </p>
+          {plan.topUp ? (
+            <Rows
+              rows={[
+                ['Добавить', signed(plan.amount, plan.currency)],
+                ['Остаток прошлого месяца', money(e.planTotal! - plan.amount, plan.currency)],
+                ['Всего на месяц', money(e.planTotal!, plan.currency)],
+              ]}
+            />
+          ) : (
+            <>
+              <div className="is-flex is-justify-content-space-between has-text-weight-semibold">
+                <span>Всего на месяц</span>
+                <span>{money(plan.amount, plan.currency)}</span>
+              </div>
+              <p className="is-size-7 has-text-grey">Вместе с остатком прошлого месяца</p>
+            </>
+          )}
         </>
       ) : (
         <p className="has-text-grey">Плана на этот месяц нет</p>
@@ -326,6 +340,19 @@ function Plan({
       {isEditing && (
         <div className="mt-3">
           <label className="label is-small mb-1">Новый план</label>
+          <div className="buttons has-addons mb-2">
+            {[false, true].map((mode) => (
+              <button
+                key={`${mode}`}
+                className={`button is-small ${topUp === mode ? 'is-info is-selected' : ''}`}
+                aria-pressed={topUp === mode}
+                disabled={isAdjustment}
+                onClick={() => setTopUp(mode)}
+              >
+                {mode ? 'Добавить к остатку' : 'Всего на месяц'}
+              </button>
+            ))}
+          </div>
           <div className="field has-addons mb-2">
             <div className="control">
               <div className="select is-small">
@@ -345,7 +372,7 @@ function Plan({
             <div className="control is-expanded">
               <input
                 className="input is-small"
-                inputMode="decimal"
+                inputMode={topUp ? 'text' : 'decimal'} // the decimal keypad has no minus
                 value={amount}
                 onChange={(ev) => setAmount(ev.target.value)}
               />

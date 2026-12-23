@@ -4,7 +4,7 @@
 //   docker exec -i budgeting_app__web__dev sh -c 'cd /app && npx esbuild scripts/app-values.ts --bundle --platform=node --log-level=warning --outfile=/tmp/app-values.cjs && TZ=Europe/Belgrade node /tmp/app-values.cjs' < data/baseline-2026-12-11/dump.json > values.json
 import { readFileSync } from 'fs'
 import BudgetsDomain from '@/domain/BudgetsDomain'
-import { buildEnvelopeMonth } from '@/domain/EnvelopesDomain'
+import { buildEnvelopeMonth, includeLeftovers } from '@/domain/EnvelopesDomain'
 import TransactionAggregator from '@/services/TransactionAggregator'
 import { mergeAccountDetailsAndProperties } from '@/utils/account-coloring'
 import { createMonthCalendar } from '@/utils/month-calendar'
@@ -49,6 +49,7 @@ const spendingLimits: SpendingLimitsDTO = {
       currency: ml.currency,
       amount: ml.amount,
       breakdown: ml.breakdown ?? '',
+      ...(ml.top_up ? { topUp: true as const } : {}),
       ...(ml.adjustments?.length ? { adjustments: ml.adjustments } : {}),
     })),
   })),
@@ -78,6 +79,20 @@ const accounts = mergeAccountDetailsAndProperties(accountDetails, accountPropert
   .filter((a) => Math.abs(a.balance) >= 1e-6)
   .map((a) => ({ name: a.name, currency: a.currency, balance: fmt(a.balance) }))
 
+const currencies = [...new Set(transactions.map((t) => t.currency))].sort()
+
+// «Конверты»: each envelope in its own currency; every record at the rates of its month
+const envelopeParams = {
+  buckets,
+  transactions,
+  moves,
+  spendingLimits,
+  currencyConfigs,
+  accountProperties,
+  fallbackCurrency: currencies[0] ?? '',
+  calendar,
+}
+
 // «Бюджеты»: every month that has limits; a month older than the currency configs shows nothing
 const budgetsDomain = BudgetsDomain.prototype
 const months = [
@@ -87,7 +102,7 @@ const budgets: Record<string, unknown> = {}
 for (const month of months) {
   const results = budgetsDomain.calculateBudgets(
     transactions,
-    spendingLimits,
+    includeLeftovers(spendingLimits, buildEnvelopeMonth(envelopeParams, month), month),
     currencyConfigs,
     buckets,
     month,
@@ -120,19 +135,6 @@ for (const month of months) {
   }
 }
 
-const currencies = [...new Set(transactions.map((t) => t.currency))].sort()
-
-// «Конверты»: each envelope in its own currency; every record at the rates of its month
-const envelopeParams = {
-  buckets,
-  transactions,
-  moves,
-  spendingLimits,
-  currencyConfigs,
-  accountProperties,
-  fallbackCurrency: currencies[0] ?? '',
-  calendar,
-}
 const latestMonth = [
   ...months,
   ...moves.map((m) => m.month),
@@ -158,6 +160,7 @@ const envelopeMonths = Object.fromEntries(
       exchange: fmt(e.exchange),
       available: fmt(e.available),
       to_transfer: e.toTransfer === null ? null : fmt(e.toTransfer),
+      allocated: e.allocated === null ? null : fmt(e.allocated),
       operations: e.operations.map((o) => o.id).sort(),
     })),
   ]),

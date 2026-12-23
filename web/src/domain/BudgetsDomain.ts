@@ -59,12 +59,13 @@ class BudgetsDomain {
   }
 
   // Before the month starts the plan is edited in place. Once it has started, every edit
-  // is an adjustment with a reason, and the currency stays.
+  // is an adjustment with a reason, and the currency and the mode (topUp) stay.
   async updateBudgetItem(
     monthDate: string,
     bucketId: string,
     currency: string,
     amount: number,
+    topUp: boolean,
     reason: string,
     calendar: MonthCalendar,
   ): Promise<SpendingLimitsDTO> {
@@ -93,8 +94,16 @@ class BudgetsDomain {
     } else if (existingMonth) {
       existingMonth.currency = currency
       existingMonth.amount = amount
+      if (topUp) existingMonth.topUp = true
+      else delete existingMonth.topUp
     } else {
-      limit.monthLimits.push({ date: monthDate, currency, amount, breakdown: '' })
+      limit.monthLimits.push({
+        date: monthDate,
+        currency,
+        amount,
+        breakdown: '',
+        ...(topUp ? { topUp: true as const } : {}),
+      })
     }
 
     await this.dbService.saveSpendingLimits(spendingLimits)

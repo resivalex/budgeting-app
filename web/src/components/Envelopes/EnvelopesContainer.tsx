@@ -1,16 +1,5 @@
-import { useMemo } from 'react'
 import { useAtom, useAtomValue } from 'jotai'
-import {
-  accountPropertiesAtom,
-  bucketsAtom,
-  currencyConfigsAtom,
-  monthCalendarAtom,
-  movesAtom,
-  spendingLimitsAtom,
-  transactionsAggregationsAtom,
-  transactionsAtom,
-} from '@/state'
-import { buildEnvelopeMonth } from '@/domain'
+import { bucketsAtom, monthCalendarAtom, movesAtom, transactionsAggregationsAtom } from '@/state'
 import { BucketDTO, MoveDTO } from '@/types'
 import { useServices } from '@/services'
 import { useBudgetsDomain } from '@/hooks'
@@ -23,17 +12,14 @@ interface Props {
 }
 
 export default function EnvelopesContainer({ onSave, onDelete, onTransactionRemove }: Props) {
-  const transactions = useAtomValue(transactionsAtom)
   const moves = useAtomValue(movesAtom)
   const [buckets, setBuckets] = useAtom(bucketsAtom)
   const { dbService } = useServices()
-  const spendingLimits = useAtomValue(spendingLimitsAtom)
-  const currencyConfigs = useAtomValue(currencyConfigsAtom)
-  const accountProperties = useAtomValue(accountPropertiesAtom)
   const currencies = useAtomValue(transactionsAggregationsAtom).currencies
   const calendar = useAtomValue(monthCalendarAtom)
 
   const {
+    envelopes,
     budgets,
     availableMonths,
     selectedMonth,
@@ -44,34 +30,6 @@ export default function EnvelopesContainer({ onSave, onDelete, onTransactionRemo
   } = useBudgetsDomain(dbService)
 
   const mainCurrency = currencies[0] || ''
-
-  const envelopes = useMemo(
-    () =>
-      buildEnvelopeMonth(
-        {
-          buckets,
-          transactions,
-          moves,
-          spendingLimits,
-          currencyConfigs,
-          accountProperties: accountProperties ?? { accounts: [] },
-          fallbackCurrency: mainCurrency,
-          calendar,
-        },
-        selectedMonth,
-      ),
-    [
-      buckets,
-      transactions,
-      moves,
-      spendingLimits,
-      currencyConfigs,
-      accountProperties,
-      mainCurrency,
-      calendar,
-      selectedMonth,
-    ],
-  )
 
   // '' clears the bucket's own currency: back to the default
   async function changeCurrency(bucketId: string, currency: string) {

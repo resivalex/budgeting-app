@@ -53,10 +53,11 @@ export default function BudgetProgressBar({ totalAmount, spentAmount, externalRa
   let spentRatio = 0
   let overdraftRatio = 0
 
-  if (totalAmount === 0) {
-    if (spentAmount === 0) {
+  // zero, or a leftover overspent by more than was added
+  if (totalAmount <= 0) {
+    if (spentAmount === totalAmount) {
       remainingRatio = 1
-    } else if (spentAmount < 0) {
+    } else if (spentAmount < totalAmount) {
       profitRatio = 1
     } else {
       overdraftRatio = 1
