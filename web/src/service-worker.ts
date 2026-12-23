@@ -6,6 +6,7 @@ import { registerRoute } from 'workbox-routing'
 
 declare const self: ServiceWorkerGlobalScope
 
+self.skipWaiting()
 clientsClaim()
 
 precacheAndRoute(self.__WB_MANIFEST)
@@ -17,9 +18,3 @@ registerRoute(({ request, url }: { request: Request; url: URL }) => {
   if (url.pathname.match(fileExtensionRegexp)) return false
   return true
 }, createHandlerBoundToURL('/index.html'))
-
-self.addEventListener('message', (event) => {
-  if (event.data && event.data.type === 'SKIP_WAITING') {
-    self.skipWaiting()
-  }
-})
