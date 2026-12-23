@@ -141,6 +141,7 @@ function Balance({ envelope: e, isPast }: { envelope: EnvelopeMonth; isPast: boo
     ['Переведено по плану', e.planned],
     ['Переносы', e.moved],
     ['Потрачено', -e.spent],
+    ['Курсовая разница', e.exchange],
   ]
   return (
     <Rows

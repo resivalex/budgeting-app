@@ -99,12 +99,13 @@ export default function Envelopes({
         key={e.id}
         name={e.name}
         color={e.color}
-        left={e.available}
-        leftCurrency={e.currency}
+        left={budget ? e.availableInPlanCurrency : e.available}
+        leftCurrency={budget?.currency ?? e.currency}
         plan={budget?.amount ?? null}
         spent={budget?.spentAmount ?? e.spent}
         currency={budget?.currency ?? e.currency}
-        toTransfer={needsTransfer(e) ? e.toTransfer : null}
+        toTransfer={month >= currentMonth && needsTransfer(e) ? e.toTransfer : null}
+        toTransferCurrency={e.currency}
         expectationRatio={expectationRatio}
         onClick={() => setOpenId(e.id)}
       />
@@ -122,6 +123,7 @@ export default function Envelopes({
         spent={budget.spentAmount}
         currency={budget.currency}
         toTransfer={null}
+        toTransferCurrency=""
         expectationRatio={expectationRatio}
         onClick={() => setOpenId(id)}
       />
@@ -260,6 +262,7 @@ function Card({
   spent,
   currency,
   toTransfer,
+  toTransferCurrency,
   expectationRatio,
   onClick,
 }: {
@@ -271,6 +274,7 @@ function Card({
   spent: number
   currency: string
   toTransfer: number | null
+  toTransferCurrency: string
   expectationRatio: number | null
   onClick: () => void
 }) {
@@ -307,7 +311,7 @@ function Card({
               {toTransfer !== null && (
                 <span>
                   {toTransfer > 0 ? 'перевести ' : 'вернуть '}
-                  {money(Math.abs(toTransfer), leftCurrency)}
+                  {money(Math.abs(toTransfer), toTransferCurrency)}
                 </span>
               )}
             </div>

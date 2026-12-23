@@ -8,12 +8,13 @@ The one place for planning: how much an envelope should have this month, how muc
 
 - **Plan**: how much must be in the envelope for the month, leftover included. One rule for every envelope.
 - **To transfer** = plan − balance at the month start − already transferred by plan this month. Negative: the excess goes back to the wallet. Ordinary moves and spending don't change it.
-- **Available** = month start + income + transfers and moves − spending. Only records move money; a plan by itself changes nothing.
+- **Available** = month start + income + transfers and moves − spending. Only records move money; a plan by itself changes nothing. The card shows it in the plan's currency.
+- **Wallet** = money on the accounts no envelope is bound to, minus the other envelopes, at the rates of the month on the screen. It always matches the accounts; what the change of rates did is the line «Курсовая разница».
 - **Spent**: see [Domain PRD](../../domain/PRD.md). The card shows it in the plan's currency.
 - **Plan changes**: free before the month starts. From the 1st every edit is an adjustment with a required reason, in the same currency; the original amount stays visible. Past months are read-only.
 - **Moves belong to a month, not to a moment**: a move acts from the start of the month open on the screen and has no date. Adjustments have no date either, only their order.
 - **No plan**: the wallet (it fills the others) and envelopes bound to accounts (they equal their accounts).
-- **Transfers by plan start in December 2026.** Earlier months show plan, spending and balance by records.
+- **Every month works the same.** Transfers by plan for March 2023 – December 2026 were restored in the data, so an old month ends with plan − spending.
 
 ## Screen
 

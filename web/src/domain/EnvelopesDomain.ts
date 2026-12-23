@@ -7,7 +7,7 @@ import {
   SpendingLimitsDTO,
   TransactionDTO,
 } from '@/types'
-import type { MonthCalendar } from '@/utils/month-calendar'
+import { type MonthCalendar, shiftMonth } from '@/utils/month-calendar'
 import { DEFAULT_BUCKET_ID, getBucketPostings } from './BucketPostings'
 import CurrencyRatesDomain from './CurrencyRatesDomain'
 
@@ -19,11 +19,6 @@ export interface EnvelopeInfo {
   currency: string
   defaultCurrency: string // the currency when the bucket has none set
   accounts: string[] // names of the accounts a bound envelope lives on
-}
-
-export interface EnvelopeBalance extends EnvelopeInfo {
-  // in the envelope currency, every record at the rates of its month
-  balance: number
 }
 
 type Delta = [bucketId: string, amount: number]
@@ -206,22 +201,8 @@ function prepare({
       accounts: [...bound].filter(([, b]) => b === bucket.id).map(([a]) => accountName.get(a) ?? a),
     }),
   )
-  return { convert, forEachDelta, infos }
+  return { bound, convert, forEachDelta, infos }
 }
-
-// Balances over the whole history.
-// Piggy banks (buckets outside the common budgets) first, then the common budgets; cfg:buckets order inside.
-export function buildEnvelopes(params: EnvelopesParams): EnvelopeBalance[] {
-  const { forEachDelta, infos } = prepare(params)
-  const sums = new Map<string, number>(infos.map((e) => [e.id, 0]))
-  forEachDelta((_record, bucketId, amount) => sums.set(bucketId, sums.get(bucketId)! + amount))
-
-  const envelopes = infos.map((e) => ({ ...e, balance: sums.get(e.id)! }))
-  return [...envelopes.filter((e) => !e.isCommon), ...envelopes.filter((e) => e.isCommon)]
-}
-
-// Plans fill envelopes from this month on; earlier months only show the plan, the spending and the balance.
-export const FIRST_TRANSFER_MONTH = '2026-12-01'
 
 export interface EnvelopeOperation {
   id: string
@@ -232,13 +213,15 @@ export interface EnvelopeOperation {
 }
 
 export interface EnvelopeMonth extends EnvelopeInfo {
-  // in the envelope currency: available = opening + income + planned + moved − spent
+  // in the envelope currency: available = opening + income + planned + moved − spent + exchange
   opening: number
   income: number
   planned: number // transfers by plan
   moved: number // other moves and transfers between envelopes
   spent: number // expenses minus refunds
+  exchange: number // the wallet only: what the change of rates did to the money on the accounts
   available: number
+  availableInPlanCurrency: number | null // null: no plan
   plan: MonthSpendingLimit | null
   categories: string[]
   toTransfer: number | null // plan − opening − planned; negative: the excess goes back to the wallet
@@ -248,7 +231,7 @@ export interface EnvelopeMonth extends EnvelopeInfo {
 
 // One month of every envelope, cfg:buckets order.
 export function buildEnvelopeMonth(params: EnvelopesParams, month: string): EnvelopeMonth[] {
-  const { convert, forEachDelta, infos } = prepare(params)
+  const { bound, convert, forEachDelta, infos } = prepare(params)
   const envelopes = infos.map((info): EnvelopeMonth => {
     const limit = params.spendingLimits.limits.find((l) => l.bucketId === info.id)
     return {
@@ -258,7 +241,9 @@ export function buildEnvelopeMonth(params: EnvelopesParams, month: string): Enve
       planned: 0,
       moved: 0,
       spent: 0,
+      exchange: 0,
       available: 0,
+      availableInPlanCurrency: null,
       plan: limit?.monthLimits.find((m) => m.date === month) ?? null,
       categories: limit?.categories ?? [],
       toTransfer: null,
@@ -310,8 +295,20 @@ export function buildEnvelopeMonth(params: EnvelopesParams, month: string): Enve
 
   // purchases of a budget that another envelope paid for
   const budgeted = new Map<string, Set<string>>()
+  // money on the accounts no envelope is bound to, by currency: at the start and at the end of the month
+  const before = new Map<string, number>()
+  const after = new Map<string, number>()
   for (const t of params.transactions) {
-    if (params.calendar.monthOf(t.datetime) !== month) continue
+    const recordMonth = params.calendar.monthOf(t.datetime)
+    if (recordMonth > month) continue
+    const change = (account: string, amount: number) => {
+      if (!account || bound.has(account)) return
+      after.set(t.currency, (after.get(t.currency) ?? 0) + amount)
+      if (recordMonth < month) before.set(t.currency, (before.get(t.currency) ?? 0) + amount)
+    }
+    change(t.account_from, -parseFloat(t.amount))
+    change(t.account_to, parseFloat(t.amount))
+    if (recordMonth !== month) continue
     const ids = new Set(
       getBucketPostings(t)
         .map((p) => p.bucketId)
@@ -321,15 +318,34 @@ export function buildEnvelopeMonth(params: EnvelopesParams, month: string): Enve
     ids.forEach((bucketId) => addOperation(bucketId, 0, { transaction: t }))
   }
 
+  const flows = (e: EnvelopeMonth) => e.income + e.planned + e.moved - e.spent
+  envelopes.forEach((e) => (e.available = e.opening + flows(e)))
+
+  // The wallet is what the other envelopes leave of the money on the accounts, at the rates of the month.
+  const wallet = byId.get(DEFAULT_BUCKET_ID)
+  if (wallet) {
+    const rest = (money: Map<string, number>, field: 'opening' | 'available', at: string) => {
+      let sum = 0
+      money.forEach((amount, currency) => {
+        sum += convert(wallet.id, amount, currency, at) ?? 0
+      })
+      for (const e of envelopes)
+        if (isPlannable(e)) sum -= convert(wallet.id, e[field], e.currency, at) ?? 0
+      return sum
+    }
+    const available = rest(after, 'available', month)
+    wallet.opening = rest(before, 'opening', shiftMonth(month, -1))
+    wallet.available = available
+    wallet.exchange = available - wallet.opening - flows(wallet)
+  }
+
   return envelopes.map((e) => {
     const plan = e.plan && convert(e.id, e.plan.amount, e.plan.currency, month)
-    const toTransfer =
-      plan != null && isPlannable(e) && month >= FIRST_TRANSFER_MONTH
-        ? plan - e.opening - e.planned
-        : null
+    const toTransfer = plan != null && isPlannable(e) ? plan - e.opening - e.planned : null
+    const planRate = e.plan && convert(e.id, 1, e.plan.currency, month)
     return {
       ...e,
-      available: e.opening + e.income + e.planned + e.moved - e.spent,
+      availableInPlanCurrency: planRate && e.available / planRate,
       toTransfer,
       toTransferFromWallet: toTransfer && convert(DEFAULT_BUCKET_ID, toTransfer, e.currency, month),
       operations: [...operations.get(e.id)!.values()]

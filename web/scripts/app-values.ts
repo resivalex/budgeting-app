@@ -4,7 +4,7 @@
 //   docker exec -i budgeting_app__web__dev sh -c 'cd /app && npx esbuild scripts/app-values.ts --bundle --platform=node --log-level=warning --outfile=/tmp/app-values.cjs && TZ=Europe/Belgrade node /tmp/app-values.cjs' < data/baseline-2026-12-11/dump.json > values.json
 import { readFileSync } from 'fs'
 import BudgetsDomain from '@/domain/BudgetsDomain'
-import { buildEnvelopeMonth, buildEnvelopes, FIRST_TRANSFER_MONTH } from '@/domain/EnvelopesDomain'
+import { buildEnvelopeMonth } from '@/domain/EnvelopesDomain'
 import TransactionAggregator from '@/services/TransactionAggregator'
 import { mergeAccountDetailsAndProperties } from '@/utils/account-coloring'
 import { createMonthCalendar } from '@/utils/month-calendar'
@@ -133,30 +133,34 @@ const envelopeParams = {
   fallbackCurrency: currencies[0] ?? '',
   calendar,
 }
-const envelopeViews = buildEnvelopes(envelopeParams).map((e) => ({
+const latestMonth = [
+  ...months,
+  ...moves.map((m) => m.month),
+  ...transactions.map((t) => calendar.monthOf(t.datetime)),
+].reduce((a, b) => (b > a ? b : a), '')
+const envelopeViews = buildEnvelopeMonth(envelopeParams, latestMonth).map((e) => ({
   name: e.name,
   currency: e.currency,
-  balance: fmt(e.balance),
+  balance: fmt(e.available),
 }))
 
-// «Конверты» by month, from the first month filled by plan
+// «Конверты» by month
 const envelopeMonths = Object.fromEntries(
-  months
-    .filter((month) => month >= FIRST_TRANSFER_MONTH)
-    .map((month) => [
-      month,
-      buildEnvelopeMonth(envelopeParams, month).map((e) => ({
-        name: e.name,
-        opening: fmt(e.opening),
-        income: fmt(e.income),
-        planned: fmt(e.planned),
-        moved: fmt(e.moved),
-        spent: fmt(e.spent),
-        available: fmt(e.available),
-        to_transfer: e.toTransfer === null ? null : fmt(e.toTransfer),
-        operations: e.operations.map((o) => o.id).sort(),
-      })),
-    ]),
+  months.map((month) => [
+    month,
+    buildEnvelopeMonth(envelopeParams, month).map((e) => ({
+      name: e.name,
+      opening: fmt(e.opening),
+      income: fmt(e.income),
+      planned: fmt(e.planned),
+      moved: fmt(e.moved),
+      spent: fmt(e.spent),
+      exchange: fmt(e.exchange),
+      available: fmt(e.available),
+      to_transfer: e.toTransfer === null ? null : fmt(e.toTransfer),
+      operations: e.operations.map((o) => o.id).sort(),
+    })),
+  ]),
 )
 
 console.log(
