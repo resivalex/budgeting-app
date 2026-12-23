@@ -10,16 +10,15 @@ The form guides users through fields one at a time. See [FormInputs PRD](./FormI
 
 ## Transaction Type Rules
 
-Supports income, expense, transfer, and custom types. For transaction type derivation rules, see [Domain PRD](../../domain/PRD.md).
+Supports income, expense, and transfer types. For transaction type derivation rules, see [Domain PRD](../../domain/PRD.md).
 
-- **Custom transactions**: Allow free selection of both account_from/account_to and bucket_from/bucket_to from all accounts (including external); account lists are filtered by selected currency. Custom amounts display in purple.
-- **Custom and transfer**: Origin and destination accounts are independent and may be equal.
+- **Transfer**: Origin and destination accounts are independent and may be equal.
+- **Storage bucket**: optional «из назначения» (expense, transfer) and «в назначение» (income, transfer), hidden behind a link while it is the default bucket.
 
 ## Field Visibility by Type
 
-- **Income/Expense**: Account, Category, BudgetName, Payee, Comment
-- **Transfer**: Account (source), Account (destination), Category
-- **Custom**: Account From, Account To, Bucket From, Bucket To, Category, Payee, Comment
+- **Income/Expense**: Account, storage bucket, BudgetName, Category, Payee, Comment
+- **Transfer**: Account (source), source bucket, Account (destination), destination bucket, Comment
 
 ## Smart Initialization & Defaults
 
@@ -35,5 +34,4 @@ Supports income, expense, transfer, and custom types. For transaction type deriv
 Switching transaction type preserves the primary account and active bucket while resetting hidden fields:
 
 - Primary account maps to `accountTo` for income, `accountFrom` for expense/transfer — if the new primary field is empty, the value moves from the old primary
-- Active bucket moves between `bucketFrom` (income) and `bucketTo` (expense) on income↔expense switches
-- Hidden account fields reset to `''`, hidden bucket fields reset to `'default'`
+- Budget and storage bucket swap sides between `bucketFrom` and `bucketTo` on income↔expense switches

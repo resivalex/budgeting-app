@@ -65,13 +65,7 @@ const currencyConfigs: CurrencyConfigsDTO = {
 }
 
 // «Счета»: useColoredAccounts + HomeContainer
-const externalAccountIds = new Set(
-  accountProperties.accounts.filter((a) => a.owner === 'external').map((a) => a.id),
-)
-const accountDetails = new TransactionAggregator(
-  transactions,
-  externalAccountIds,
-).getAccountDetails()
+const accountDetails = new TransactionAggregator(transactions).getAccountDetails()
 const accounts = mergeAccountDetailsAndProperties(accountDetails, accountProperties)
   .filter((a) => Math.abs(a.balance) >= 1e-6)
   .map((a) => ({ name: a.name, currency: a.currency, balance: fmt(a.balance) }))
@@ -144,7 +138,7 @@ for (const mainCurrency of currencies) {
         Object.entries(b.ownerTotals).map(([o, v]) => [o, v == null ? null : fmt(v)]),
       ),
       balances: b.balances.map((x) => ({
-        account: nameOf.get(x.account) ?? x.account,
+        account: x.account ? (nameOf.get(x.account) ?? x.account) : `External ${x.currency}`,
         currency: x.currency,
         balance: fmt(x.balance),
       })),
@@ -157,7 +151,6 @@ const envelopeViews = buildEnvelopes({
   buckets,
   transactions,
   moves,
-  externalAccountIds,
   spendingLimits,
   currencyConfigs,
   accountProperties,

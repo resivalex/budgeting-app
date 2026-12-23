@@ -11,9 +11,7 @@ import { TransactionDTO } from '@/types'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faEdit, faTrash } from '@fortawesome/free-solid-svg-icons'
 import { useAccountNameResolver, useBucketNameResolver } from '@/hooks'
-import { useAtomValue } from 'jotai'
-import { externalAccountIdsAtom } from '@/state'
-import { buildPartRows } from './Transaction/TransactionTile'
+import { buildPartRows, describeStorage } from './Transaction/TransactionTile'
 
 interface Props {
   transaction: TransactionDTO
@@ -26,17 +24,17 @@ export default function TransactionInfoModal({ transaction, onClose, onRemove, o
   const [isRemoveActive, setIsRemoveActive] = useState(false)
   const resolveAccountName = useAccountNameResolver()
   const resolveBucketName = useBucketNameResolver()
-  const externalAccountIds = useAtomValue(externalAccountIdsAtom)
   if (!transaction) return null
 
   const { datetime, category, amount, currency, comment } = transaction
-  const type = deriveTransactionType(transaction, externalAccountIds)
-  const accountId = deriveAccount(transaction, externalAccountIds)
-  const bucketId = deriveBucketId(transaction, externalAccountIds)
+  const type = deriveTransactionType(transaction)
+  const accountId = deriveAccount(transaction)
+  const bucketId = deriveBucketId(transaction)
   const parts = buildPartRows(transaction, type, resolveBucketName)
 
   const datetimeString = convertToLocaleTime(datetime)
   const accountName = resolveAccountName(accountId)
+  const storage = describeStorage(transaction, resolveBucketName)
   const payeeDisplay =
     type === 'transfer' ? resolveAccountName(transaction.account_to) : transaction.counterparty
 
@@ -52,7 +50,6 @@ export default function TransactionInfoModal({ transaction, onClose, onRemove, o
     if (type === 'expense') return 'Расход'
     if (type === 'income') return 'Доход'
     if (type === 'transfer') return 'Перевод'
-    if (type === 'custom') return 'Кастомный'
     return type
   }
 
@@ -68,34 +65,18 @@ export default function TransactionInfoModal({ transaction, onClose, onRemove, o
           <p>
             <strong>Дата и время:</strong> {datetimeString}
           </p>
-          {type === 'custom' ? (
-            <>
-              <p>
-                <strong>Счёт откуда:</strong> {resolveAccountName(transaction.account_from)}
-              </p>
-              <p>
-                <strong>Счёт куда:</strong> {resolveAccountName(transaction.account_to)}
-              </p>
-              <p>
-                <strong>Бюджет откуда:</strong>{' '}
-                {transaction.bucket_from ? resolveBucketName(transaction.bucket_from) : '—'}
-              </p>
-              <p>
-                <strong>Бюджет куда:</strong>{' '}
-                {transaction.bucket_to ? resolveBucketName(transaction.bucket_to) : '—'}
-              </p>
-            </>
-          ) : (
-            <>
-              <p>
-                <strong>Счёт:</strong> {accountName}
-              </p>
-              {bucketId && (
-                <p>
-                  <strong>Бюджет:</strong> {resolveBucketName(bucketId)}
-                </p>
-              )}
-            </>
+          <p>
+            <strong>Счёт:</strong> {accountName}
+          </p>
+          {type !== 'transfer' && bucketId && (
+            <p>
+              <strong>Бюджет:</strong> {resolveBucketName(bucketId)}
+            </p>
+          )}
+          {storage && (
+            <p>
+              <strong>Деньги:</strong> {storage}
+            </p>
           )}
           <p>
             <strong>Категория:</strong> {category}

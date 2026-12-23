@@ -33,10 +33,9 @@ class CsvExporting:
 
 
 def _expand_reallocations(record):
-    # Each reallocation is exported as the external -> external row it replaces.
-    external = f"external_{record.get('currency', '').lower()}"
+    # A reallocation moves a budget, not money: its row has both accounts empty.
     return [record] + [
-        {**record, **r, "account_from": external, "account_to": external}
+        {**record, **r, "account_from": "", "account_to": ""}
         for r in record.get("reallocations", [])
     ]
 
@@ -114,14 +113,14 @@ def _demo():
     # id->name resolution + counterparty->payee mapping, unknown bucket falls back to "default"
     assert "Cash" in lines[2] and "Shop" in lines[2] and ",default,default" in lines[2]
 
-    # a reallocation becomes an extra external -> external row with the tx's date and payee
-    tx = {"datetime": "2023-01-01", "account_from": "a1", "account_to": "external_eur", "amount": "30.00",
+    # a reallocation becomes an extra row with no accounts with the tx's date and payee
+    tx = {"datetime": "2023-01-01", "account_from": "a1", "account_to": "", "amount": "30.00",
           "currency": "EUR", "counterparty": "Shop", "bucket_to": "food",
           "reallocations": [{"bucket_from": "food", "bucket_to": "gifts", "amount": "10.00",
                              "category": "Gift", "comment": "c"}]}
     lines = _to_csv([tx], accounts, {}).splitlines()
-    assert lines[1:] == ["2023-01-01,Cash,external_eur,,30.00,EUR,Shop,,default,food",
-                         "2023-01-01,external_eur,external_eur,Gift,10.00,EUR,Shop,c,food,gifts"], lines
+    assert lines[1:] == ["2023-01-01,Cash,,,30.00,EUR,Shop,,default,food",
+                         "2023-01-01,,,Gift,10.00,EUR,Shop,c,food,gifts"], lines
     print("ok")
 
 

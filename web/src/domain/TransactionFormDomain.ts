@@ -61,12 +61,11 @@ class TransactionFormDomain {
     category: string,
     transactions: TransactionDTO[],
     defaultPayees: string[],
-    externalAccountIds: Set<string>,
   ): string[] {
     if (!category) {
       return defaultPayees
     }
-    const aggregator = new TransactionAggregator(transactions, externalAccountIds)
+    const aggregator = new TransactionAggregator(transactions)
     return aggregator.getRecentPayeesByCategory(category)
   }
 
@@ -74,12 +73,11 @@ class TransactionFormDomain {
     category: string,
     transactions: TransactionDTO[],
     defaultComments: string[],
-    externalAccountIds: Set<string>,
   ): string[] {
     if (!category) {
       return defaultComments
     }
-    const aggregator = new TransactionAggregator(transactions, externalAccountIds)
+    const aggregator = new TransactionAggregator(transactions)
     return aggregator.getRecentCommentsByCategory(category)
   }
 
@@ -95,10 +93,6 @@ class TransactionFormDomain {
     const { datetime, amount, category, type, currency, accountFrom, accountTo } = params
 
     if (!datetime || !amount || !type || !currency) return false
-
-    if (type === 'custom') {
-      return !!(accountFrom && accountTo)
-    }
 
     if (type === 'income') {
       return !!(accountTo && category)
@@ -120,7 +114,7 @@ class TransactionFormDomain {
     id: string
     datetime: string
     category: string
-    type: 'income' | 'expense' | 'transfer' | 'custom'
+    type: 'income' | 'expense' | 'transfer'
     amount: string
     currency: string
     payee: string
@@ -133,7 +127,6 @@ class TransactionFormDomain {
     parts: { from: string; to: string; amount: string; category: string; comment: string }[]
   }): TransactionDTO {
     const { type } = params
-    const externalAccount = `external_${params.currency.toLowerCase()}`
     const main =
       type === 'expense'
         ? params.bucketTo || 'default'
@@ -149,29 +142,11 @@ class TransactionFormDomain {
     }))
     const withReallocations = reallocations.length > 0 ? { reallocations } : {}
 
-    if (type === 'custom') {
-      return {
-        _id: params.id,
-        datetime: params.datetime,
-        account_from: params.accountFrom,
-        account_to: params.accountTo,
-        category: params.category,
-        amount: (parseFloat(params.amount) || 0).toFixed(2),
-        currency: params.currency,
-        counterparty: params.payee,
-        comment: params.comment,
-        bucket_from: params.bucketFrom || 'default',
-        bucket_to: params.bucketTo || 'default',
-        kind: 'transaction',
-        ...withReallocations,
-      }
-    }
-
     return {
       _id: params.id,
       datetime: params.datetime,
-      account_from: type === 'income' ? externalAccount : params.accountFrom,
-      account_to: type === 'expense' ? externalAccount : params.accountTo,
+      account_from: type === 'income' ? '' : params.accountFrom,
+      account_to: type === 'expense' ? '' : params.accountTo,
       category: type === 'transfer' ? '' : params.category,
       amount: (parseFloat(params.amount) || 0).toFixed(2),
       currency: params.currency,

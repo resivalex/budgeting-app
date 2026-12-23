@@ -10,14 +10,11 @@ const emptyAggregations: TransactionsAggregations = {
 }
 
 class TransactionDomain {
-  static getAggregations(
-    transactions: TransactionDTO[],
-    externalAccountIds: Set<string>,
-  ): TransactionsAggregations {
+  static getAggregations(transactions: TransactionDTO[]): TransactionsAggregations {
     if (transactions.length === 0) {
       return emptyAggregations
     }
-    const aggregator = new TransactionAggregator(transactions, externalAccountIds)
+    const aggregator = new TransactionAggregator(transactions)
     return {
       accountDetails: aggregator.getAccountDetails(),
       categories: aggregator.getSortedCategories(),

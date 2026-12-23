@@ -9,7 +9,7 @@ import { AuthDomain } from '@/domain'
 import { deriveAccount } from '@/utils'
 import { v4 as uuidv4 } from 'uuid'
 import { useAtom, useAtomValue } from 'jotai'
-import { externalAccountIdsAtom, reviewTransactionsAtom } from '@/state'
+import { reviewTransactionsAtom } from '@/state'
 
 const instanceId = uuidv4()
 
@@ -66,7 +66,6 @@ function AppWithTransactions({
   onDismissNotification: () => void
 } & SyncProps) {
   const navigate = useNavigate()
-  const externalAccountIds = useAtomValue(externalAccountIdsAtom)
   const [reviewTransactions, setReviewTransactions] = useAtom(reviewTransactionsAtom)
 
   const {
@@ -85,7 +84,7 @@ function AppWithTransactions({
     await addDbTransaction(t)
     await addLocalTransaction(t)
     onNotify('Запись добавлена')
-    onFilterAccountNameChange(deriveAccount(t, externalAccountIds))
+    onFilterAccountNameChange(deriveAccount(t))
     goToTransactionFocused(t._id)
   }
 

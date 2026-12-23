@@ -6,14 +6,13 @@ Business logic layer providing domain services for the budgeting application.
 
 ## Transaction Type Derivation (Canonical Source)
 
-Each transaction's type is derived from its accounts and buckets:
+Each transaction's type is derived from its accounts alone. An empty account is the outside world.
 
-- **Income**: `account_from` is an external account, `account_to` is internal, and `bucket_to` is `default`.
-- **Expense**: `account_to` is an external account, `account_from` is internal, and `bucket_from` is `default`.
-- **Transfer**: both accounts are internal and both buckets are `default`.
-- **Custom**: all other combinations.
+- **Income**: `account_from` is empty.
+- **Expense**: `account_to` is empty.
+- **Transfer**: both accounts are set.
 
-External accounts are identified by `owner === 'external'` in the account's properties document (`cfg:account_properties` in CouchDB).
+Both accounts are never empty: moving a budget without money is a `reallocations` part. On the outside side the bucket is the budget; on an own account side it is where the money is kept (`default` unless set).
 
 ## Key Business Rules
 

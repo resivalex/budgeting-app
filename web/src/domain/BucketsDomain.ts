@@ -222,7 +222,8 @@ class BucketsDomain {
         if (Math.abs(balance) < 1e-6) return
 
         const [account, currency] = key.split('\0')
-        const owner = accountOwnerMap.get(account) ?? 'unknown'
+        // '' is the outside world
+        const owner = account ? (accountOwnerMap.get(account) ?? 'unknown') : 'external'
         const converted = toMainCurrency(balance, currency)
         balances.push({ account, currency, balance, owner })
 
@@ -233,7 +234,9 @@ class BucketsDomain {
           ownerTotals[owner] += converted
         }
       })
-      balances.sort((a, b) => a.account.localeCompare(b.account))
+      balances.sort(
+        (a, b) => a.account.localeCompare(b.account) || a.currency.localeCompare(b.currency),
+      )
 
       return {
         id: bucket.id,

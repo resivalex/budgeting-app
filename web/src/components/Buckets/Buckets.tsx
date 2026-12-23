@@ -99,8 +99,8 @@ export default function Buckets({
                           </div>
                           {groupBalances.map((b) => {
                             const info = accountInfoMap.get(b.account)
-                            const displayName = info?.name ?? b.account
-                            const dotColor = info?.color ?? '#cccccc'
+                            const displayName = b.account ? (info?.name ?? b.account) : 'Вовне'
+                            const dotColor = info?.color ?? (b.account ? '#cccccc' : '#ffffff')
                             return (
                               <div
                                 key={`${b.account}\0${b.currency}`}

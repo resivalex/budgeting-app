@@ -11,7 +11,7 @@ import {
 } from 'react'
 import { v4 as uuidv4 } from 'uuid'
 import _ from 'lodash'
-import { TransactionDTO, TransactionsAggregations, ColoredAccountDetailsDTO } from '@/types'
+import { TransactionDTO } from '@/types'
 import {
   convertToLocaleTime,
   convertToUtcTime,
@@ -23,8 +23,6 @@ import StepByStepTransactionForm from './StepByStepTransactionForm'
 import { PartDraft } from './FormInputs'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useTransactionFormDomain } from '@/hooks'
-import { useAtomValue } from 'jotai'
-import { externalAccountIdsAtom, accountPropertiesAtom } from '@/state'
 
 export default function TransactionFormContainer({
   LimitedAccountSelect,
@@ -51,9 +49,6 @@ export default function TransactionFormContainer({
   const [bucketTo, setBucketTo] = useState('default')
   const [parts, setParts] = useState<PartDraft[]>([])
 
-  const externalAccountIds = useAtomValue(externalAccountIdsAtom)
-  const accountProperties = useAtomValue(accountPropertiesAtom)
-
   const {
     categoryOptions,
     bucketOptions,
@@ -67,19 +62,6 @@ export default function TransactionFormContainer({
     domain,
   } = useTransactionFormDomain()
 
-  const allColoredAccounts = useMemo((): ColoredAccountDetailsDTO[] => {
-    const externalColoredAccounts: ColoredAccountDetailsDTO[] = (accountProperties?.accounts ?? [])
-      .filter((a) => a.owner === 'external')
-      .map((a) => ({
-        account: a.id,
-        name: a.name,
-        currency: a.currency,
-        balance: 0,
-        color: a.color,
-      }))
-    return [...coloredAccounts, ...externalColoredAccounts]
-  }, [coloredAccounts, accountProperties])
-
   const navigate = useNavigate()
   const { transactionId } = useParams()
   const curTransaction = useMemo(
@@ -89,7 +71,7 @@ export default function TransactionFormContainer({
   const lastSerializedTransactionRef = useRef('')
 
   const initializeFormFromTransaction = (t: TransactionDTO) => {
-    const txType = deriveTransactionType(t, externalAccountIds)
+    const txType = deriveTransactionType(t)
     setType(txType)
     setAmount(`${parseFloat(t.amount)}`.replace(',', '.'))
     setCurrency(t.currency)
@@ -97,23 +79,11 @@ export default function TransactionFormContainer({
     setComment(t.comment)
     setDatetime(convertToLocaleTime(t.datetime))
 
-    if (txType === 'custom') {
-      setAccountFrom(t.account_from)
-      setAccountTo(t.account_to)
-      setBucketFrom(t.bucket_from || 'default')
-      setBucketTo(t.bucket_to || 'default')
-      setPayee(t.counterparty)
-    } else {
-      setAccountFrom(txType === 'income' ? '' : t.account_from)
-      setAccountTo(txType === 'expense' ? '' : t.account_to)
-      setBucketFrom(txType === 'income' ? t.bucket_from || 'default' : 'default')
-      setBucketTo(txType === 'expense' ? t.bucket_to || 'default' : 'default')
-      if (txType === 'transfer') {
-        setPayee('')
-      } else {
-        setPayee(t.counterparty)
-      }
-    }
+    setAccountFrom(t.account_from)
+    setAccountTo(t.account_to)
+    setBucketFrom(t.bucket_from || 'default')
+    setBucketTo(t.bucket_to || 'default')
+    setPayee(t.counterparty)
 
     // The main budget side of a part is kept as '' so it follows a later change of the main budget.
     const main = txType === 'expense' ? t.bucket_to : txType === 'income' ? t.bucket_from : null
@@ -169,12 +139,8 @@ export default function TransactionFormContainer({
 
   const { availableCurrencies, availableColoredAccounts } = useMemo(
     () =>
-      domain.getAvailableCurrenciesAndAccounts(
-        currency,
-        allCurrencies,
-        type === 'custom' ? allColoredAccounts : coloredAccounts,
-      ),
-    [domain, type, currency, allCurrencies, coloredAccounts, allColoredAccounts],
+      domain.getAvailableCurrenciesAndAccounts(currency, allCurrencies, coloredAccounts),
+    [domain, currency, allCurrencies, coloredAccounts],
   )
 
   const availableAccountNames = useMemo(
@@ -212,13 +178,13 @@ export default function TransactionFormContainer({
   )
 
   const payees = useMemo(
-    () => domain.getPayeesByCategory(category, transactions, allPayees, externalAccountIds),
-    [domain, category, transactions, allPayees, externalAccountIds],
+    () => domain.getPayeesByCategory(category, transactions, allPayees),
+    [domain, category, transactions, allPayees],
   )
 
   const comments = useMemo(
-    () => domain.getCommentsByCategory(category, transactions, allComments, externalAccountIds),
-    [domain, category, transactions, allComments, externalAccountIds],
+    () => domain.getCommentsByCategory(category, transactions, allComments),
+    [domain, category, transactions, allComments],
   )
 
   const handleDatetimeChange = (value: Date | null) => {
@@ -297,13 +263,13 @@ export default function TransactionFormContainer({
       }
     }
 
-    // Map active bucket between bucketFrom (income) and bucketTo (expense)
-    if (oldType === 'income' && newType === 'expense') {
-      newBucketTo = newBucketFrom
-      newBucketFrom = 'default'
-    } else if (oldType === 'expense' && newType === 'income') {
-      newBucketFrom = newBucketTo
-      newBucketTo = 'default'
+    // The budget and the storage bucket swap sides between expense and income.
+    if (
+      (oldType === 'income' && newType === 'expense') ||
+      (oldType === 'expense' && newType === 'income')
+    ) {
+      newBucketFrom = bucketTo
+      newBucketTo = bucketFrom
     }
 
     // Validate currency and accounts for the new type
@@ -333,8 +299,8 @@ export default function TransactionFormContainer({
         ) {
           return { ...p, from: p.to, to: p.from }
         }
-        // Transfer and custom have no main budget.
-        if (newType === 'transfer' || newType === 'custom') {
+        // A transfer has no main budget.
+        if (newType === 'transfer') {
           return { ...p, from: p.from || 'default', to: p.to || 'default' }
         }
         return p
@@ -396,8 +362,8 @@ export default function TransactionFormContainer({
 
   const getComments = useCallback(
     (forCategory: string) =>
-      domain.getCommentsByCategory(forCategory, transactions, allComments, externalAccountIds),
-    [domain, transactions, allComments, externalAccountIds],
+      domain.getCommentsByCategory(forCategory, transactions, allComments),
+    [domain, transactions, allComments],
   )
 
   const orderedCategoryOptions = useMemo(
@@ -457,7 +423,6 @@ export default function TransactionFormContainer({
       payee={payee}
       comment={comment}
       datetime={viewDatetime}
-      // Custom type fields
       accountFrom={accountFrom}
       accountTo={accountTo}
       bucketFrom={bucketFrom}

@@ -4,7 +4,6 @@ import {
   accountPropertiesAtom,
   bucketsAtom,
   currencyConfigsAtom,
-  externalAccountIdsAtom,
   movesAtom,
   spendingLimitsAtom,
   transactionsAggregationsAtom,
@@ -27,7 +26,6 @@ export default function EnvelopesContainer({ onSave, onDelete }: Props) {
   const { dbService } = useServices()
   const spendingLimits = useAtomValue(spendingLimitsAtom)
   const currencyConfigs = useAtomValue(currencyConfigsAtom)
-  const externalAccountIds = useAtomValue(externalAccountIdsAtom)
   const accountProperties = useAtomValue(accountPropertiesAtom)
   const currencies = useAtomValue(transactionsAggregationsAtom).currencies
 
@@ -39,7 +37,6 @@ export default function EnvelopesContainer({ onSave, onDelete }: Props) {
         buckets,
         transactions,
         moves,
-        externalAccountIds,
         spendingLimits,
         currencyConfigs,
         accountProperties: accountProperties ?? { accounts: [] },
@@ -49,7 +46,6 @@ export default function EnvelopesContainer({ onSave, onDelete }: Props) {
       buckets,
       transactions,
       moves,
-      externalAccountIds,
       spendingLimits,
       currencyConfigs,
       accountProperties,

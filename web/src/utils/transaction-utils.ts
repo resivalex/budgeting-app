@@ -1,52 +1,33 @@
 import { TransactionDTO, ReallocationDTO } from '@/types'
 
-export type TransactionType = 'income' | 'expense' | 'transfer' | 'custom'
+export type TransactionType = 'income' | 'expense' | 'transfer'
 
-export function isExternalAccount(accountId: string, externalAccountIds: Set<string>): boolean {
-  return externalAccountIds.has(accountId)
+// An empty account is the outside world.
+export function deriveTransactionType(transaction: TransactionDTO): TransactionType {
+  if (!transaction.account_from) return 'income'
+  if (!transaction.account_to) return 'expense'
+  return 'transfer'
 }
 
-export function deriveTransactionType(
-  transaction: TransactionDTO,
-  externalAccountIds: Set<string>,
-): TransactionType {
-  const fromExternal = isExternalAccount(transaction.account_from, externalAccountIds)
-  const toExternal = isExternalAccount(transaction.account_to, externalAccountIds)
-
-  if (fromExternal && !toExternal && transaction.bucket_to === 'default') return 'income'
-  if (!fromExternal && toExternal && transaction.bucket_from === 'default') return 'expense'
-  if (
-    !fromExternal &&
-    !toExternal &&
-    transaction.bucket_from === 'default' &&
-    transaction.bucket_to === 'default'
-  )
-    return 'transfer'
-  return 'custom'
+export function deriveAccount(transaction: TransactionDTO): string {
+  return transaction.account_from || transaction.account_to
 }
 
-export function deriveAccount(
-  transaction: TransactionDTO,
-  externalAccountIds: Set<string>,
-): string {
-  if (isExternalAccount(transaction.account_from, externalAccountIds)) return transaction.account_to
-  return transaction.account_from
-}
-
-export function derivePayee(transaction: TransactionDTO, externalAccountIds: Set<string>): string {
-  const type = deriveTransactionType(transaction, externalAccountIds)
-  if (type === 'transfer') return transaction.account_to
-  return transaction.counterparty
-}
-
-export function deriveBucketId(
-  transaction: TransactionDTO,
-  externalAccountIds: Set<string>,
-): string {
-  const type = deriveTransactionType(transaction, externalAccountIds)
+// The budget of an expense or income: the bucket of the outside side.
+export function deriveBucketId(transaction: TransactionDTO): string {
+  const type = deriveTransactionType(transaction)
   if (type === 'expense') return transaction.bucket_to
   if (type === 'income') return transaction.bucket_from
   return 'default'
+}
+
+// Where the money is kept, when it is not the wallet: the bucket(s) of the own account side(s).
+export function getStorageBuckets(transaction: TransactionDTO): { from: string; to: string } {
+  const own = (account: string, bucket: string) => (account && bucket !== 'default' ? bucket : '')
+  return {
+    from: own(transaction.account_from, transaction.bucket_from),
+    to: own(transaction.account_to, transaction.bucket_to),
+  }
 }
 
 // Amount left on the main budget (expense: bucket_to, income: bucket_from) after reallocations.

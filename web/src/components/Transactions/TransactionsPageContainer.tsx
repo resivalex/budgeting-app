@@ -3,7 +3,7 @@ import { useAtomValue } from 'jotai'
 import { TransactionDTO, AccountDetailsDTO } from '@/types'
 import TransactionsPage from './TransactionsPage'
 import { TransactionFilterDomain } from '@/domain'
-import { bucketsAtom, externalAccountIdsAtom } from '@/state'
+import { bucketsAtom } from '@/state'
 
 const filterDomain = new TransactionFilterDomain()
 
@@ -44,7 +44,6 @@ export default function TransactionsPageContainer({
   onRemove: (id: string) => Promise<void>
 }) {
   const buckets = useAtomValue(bucketsAtom)
-  const externalAccountIds = useAtomValue(externalAccountIdsAtom)
   const bucketOptions = buckets.buckets.map((b) => ({ id: b.id, name: b.name }))
 
   const filteredTransactions = useMemo(
@@ -58,7 +57,6 @@ export default function TransactionsPageContainer({
           category: filterCategory,
           bucketId: filterBucketId,
         },
-        externalAccountIds,
       ),
     [
       transactions,
@@ -67,7 +65,6 @@ export default function TransactionsPageContainer({
       filterComment,
       filterCategory,
       filterBucketId,
-      externalAccountIds,
     ],
   )
 

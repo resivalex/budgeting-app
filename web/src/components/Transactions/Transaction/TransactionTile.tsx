@@ -5,6 +5,7 @@ import {
   deriveTransactionType,
   deriveBucketId,
   getMainPartAmount,
+  getStorageBuckets,
   describeReallocation,
 } from '@/utils'
 import { useLongPress, LongPressDetectEvents } from 'use-long-press'
@@ -14,8 +15,6 @@ import { TransactionDTO } from '@/types'
 import { TransactionType } from '@/utils'
 import TransactionContent, { PartRow } from './TransactionContent'
 import { useAccountNameResolver, useBucketNameResolver } from '@/hooks'
-import { useAtomValue } from 'jotai'
-import { externalAccountIdsAtom } from '@/state'
 
 dayjs.locale(ruLocale)
 
@@ -36,7 +35,6 @@ export default function TransactionTile({
 }: Props) {
   const resolveAccountName = useAccountNameResolver()
   const resolveBucketName = useBucketNameResolver()
-  const externalAccountIds = useAtomValue(externalAccountIdsAtom)
   const longPressBind = useLongPress(onLongPress, {
     onFinish: onLongPress,
     threshold: 500,
@@ -61,7 +59,7 @@ export default function TransactionTile({
         const currentDate = dayjs(datetimeString)
 
         const formattedDate = currentDate.format('D MMMM YYYY, dddd')
-        const type = deriveTransactionType(t, externalAccountIds)
+        const type = deriveTransactionType(t)
         const parts = buildPartRows(t, type, resolveBucketName)
         return (
           <div ref={measureRef}>
@@ -80,13 +78,12 @@ export default function TransactionTile({
                 currency={t.currency}
                 localTime={datetimeString.split(' ')[1]}
                 budgetName={(() => {
-                  const bid = deriveBucketId(t, externalAccountIds)
+                  const bid = deriveBucketId(t)
                   return bid ? resolveBucketName(bid) : ''
                 })()}
                 accountFrom={resolveAccountName(t.account_from)}
                 accountTo={resolveAccountName(t.account_to)}
-                bucketFrom={t.bucket_from ? resolveBucketName(t.bucket_from) : ''}
-                bucketTo={t.bucket_to ? resolveBucketName(t.bucket_to) : ''}
+                storage={describeStorage(t, resolveBucketName)}
                 parts={parts}
               />
             </div>
@@ -96,6 +93,16 @@ export default function TransactionTile({
       }}
     </Measure>
   )
+}
+
+export function describeStorage(t: TransactionDTO, resolveBucketName: (id: string) => string) {
+  const { from, to } = getStorageBuckets(t)
+  return [
+    from && `из назначения ${resolveBucketName(from)}`,
+    to && `в назначение ${resolveBucketName(to)}`,
+  ]
+    .filter(Boolean)
+    .join(' · ')
 }
 
 // Main part (what is left on the main budget) first, then one row per reallocation.

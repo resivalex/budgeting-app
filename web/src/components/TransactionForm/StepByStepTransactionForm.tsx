@@ -23,7 +23,6 @@ import FormLayout, {
   CategoryStepProps,
   BudgetNameStepProps,
   PayeeStepProps,
-  AccountFromStepProps,
   AccountToStepProps,
   BucketFromStepProps,
   BucketToStepProps,
@@ -241,22 +240,6 @@ function StepByStepTransactionForm({
     )
   }
 
-  function AccountFromStep({ isExpanded, onExpand, onComplete, onCollapse }: AccountFromStepProps) {
-    return (
-      <Account
-        AccountSelect={AccountSelect}
-        account={accountFrom}
-        accountOptions={accountOptions}
-        onAccountChange={onAccountFromChange}
-        isExpanded={isExpanded}
-        onExpand={onExpand}
-        onComplete={onComplete}
-        onCollapse={onCollapse}
-        label="Со счёта"
-      />
-    )
-  }
-
   function AccountToStep({ isExpanded, onExpand, onComplete, onCollapse }: AccountToStepProps) {
     return (
       <Account
@@ -341,6 +324,8 @@ function StepByStepTransactionForm({
   return (
     <FormLayout
       type={type}
+      bucketFrom={bucketFrom}
+      bucketTo={bucketTo}
       AmountStep={AmountStep}
       CurrencyStep={CurrencyStep}
       TypeStep={TypeStep}
@@ -348,7 +333,6 @@ function StepByStepTransactionForm({
       CategoryStep={CategoryStep}
       BudgetNameStep={BudgetNameStep}
       PayeeStep={PayeeStep}
-      AccountFromStep={AccountFromStep}
       AccountToStep={AccountToStep}
       BucketFromStep={BucketFromStep}
       BucketToStep={BucketToStep}

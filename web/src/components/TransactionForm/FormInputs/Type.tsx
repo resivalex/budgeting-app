@@ -89,13 +89,6 @@ export default function Type({
             Перевод
           </>
         )
-      case 'custom':
-        return (
-          <>
-            <TypeDot $dotColor="purple" />
-            Кастомный
-          </>
-        )
       default:
         return 'Тип?'
     }
@@ -134,10 +127,6 @@ export default function Type({
       <Option $isActive={value === 'transfer'} onClick={() => handleOptionClick('transfer')}>
         <TypeDot $dotColor="orange" />
         Перевод
-      </Option>
-      <Option $isActive={value === 'custom'} onClick={() => handleOptionClick('custom')}>
-        <TypeDot $dotColor="purple" />
-        Каст.
       </Option>
     </>
   )

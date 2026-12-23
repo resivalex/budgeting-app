@@ -13,7 +13,7 @@ interface Props {
   onComplete: () => void
   onCollapse: () => void
   payees: string[]
-  type: 'expense' | 'income' | 'transfer' | 'custom' | ''
+  type: 'expense' | 'income' | 'transfer' | ''
 }
 
 const PayeeLabel = styled.div<{ $isExpanded: boolean }>`

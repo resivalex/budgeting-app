@@ -13,7 +13,6 @@ class TransactionFilterDomain {
   filterTransactions(
     transactions: TransactionDTO[],
     filters: TransactionFilters,
-    externalAccountIds: Set<string>,
   ): TransactionDTO[] {
     const { accountName, payee, comment, category, bucketId } = filters
 

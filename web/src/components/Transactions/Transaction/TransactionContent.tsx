@@ -27,8 +27,7 @@ interface Props {
   budgetName: string
   accountFrom: string
   accountTo: string
-  bucketFrom?: string
-  bucketTo?: string
+  storage?: string
   parts?: PartRow[]
 }
 
@@ -43,8 +42,7 @@ export default function TransactionContent({
   budgetName,
   accountFrom,
   accountTo,
-  bucketFrom,
-  bucketTo,
+  storage,
   parts = [],
 }: Props) {
   const [showTime, setShowTime] = useState(false)
@@ -74,7 +72,7 @@ export default function TransactionContent({
               {budgetName && category && <div className="is-size-7 has-text-grey">{category}</div>}
               {payee && <div className="is-size-7 has-text-weight-semibold">{payee}</div>}
             </>
-          ) : type === 'transfer' ? (
+          ) : (
             <>
               <div className="has-text-weight-semibold">
                 {/* @ts-ignore */}
@@ -82,20 +80,8 @@ export default function TransactionContent({
               </div>
               {category && <div className="is-size-7 has-text-grey">{category}</div>}
             </>
-          ) : (
-            <>
-              <div className="has-text-weight-semibold">
-                {/* @ts-ignore */}
-                {bucketFrom || '—'} <FontAwesomeIcon icon={faArrowRightLong} /> {bucketTo || '—'}
-              </div>
-              <div>
-                {accountFrom}
-                {/* @ts-ignore */} <FontAwesomeIcon icon={faArrowRightLong} /> {accountTo}
-              </div>
-              {category && <div className="is-size-7 has-text-grey">{category}</div>}
-              {payee && <div className="is-size-7 has-text-weight-semibold">{payee}</div>}
-            </>
           )}
+          {storage && <div className="is-size-7 has-text-grey">{storage}</div>}
           {!isSplit && <div className="is-size-7">{comment}</div>}
         </div>
         <div className="has-text-right">
@@ -104,7 +90,7 @@ export default function TransactionContent({
               'has-text-success': type === 'income',
               'has-text-danger': type === 'expense',
             })}
-            style={{ whiteSpace: 'nowrap', ...(type === 'custom' ? { color: 'purple' } : {}) }}
+            style={{ whiteSpace: 'nowrap' }}
             onClick={toggleShowTime}
           >
             {type === 'expense' && '-'}

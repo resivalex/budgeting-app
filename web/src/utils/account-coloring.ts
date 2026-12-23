@@ -8,8 +8,7 @@ export function mergeAccountDetailsAndProperties(
 ): ColoredAccountDetailsDTO[] {
   const coloredAccounts: ColoredAccountDetailsDTO[] = []
   const uncoloredAccounts: ColoredAccountDetailsDTO[] = []
-  const nonExternalAccounts = accountProperties.accounts.filter((a) => a.owner !== 'external')
-  nonExternalAccounts.forEach((account) => {
+  accountProperties.accounts.forEach((account) => {
     const accountDetail = accountDetails.find((a) => a.account === account.id)
     coloredAccounts.push({
       account: account.id,

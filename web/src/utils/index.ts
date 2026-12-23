@@ -3,10 +3,9 @@ import { convertCurrencyCodeToSymbol, formatFinancialAmount } from './finance-ut
 import { reactSelectSmallStyles, reactSelectColorStyles } from './react-select-styles'
 import { mergeAccountDetailsAndProperties } from './account-coloring'
 import {
-  isExternalAccount,
   deriveTransactionType,
   deriveAccount,
-  derivePayee,
+  getStorageBuckets,
   deriveBucketId,
   getMainPartAmount,
   describeReallocation,
@@ -21,10 +20,9 @@ export {
   reactSelectSmallStyles,
   mergeAccountDetailsAndProperties,
   reactSelectColorStyles,
-  isExternalAccount,
   deriveTransactionType,
   deriveAccount,
-  derivePayee,
+  getStorageBuckets,
   deriveBucketId,
   getMainPartAmount,
   describeReallocation,

@@ -48,13 +48,10 @@ function rebind(bound: BoundBuckets, bucketId: string, accountId: string | null)
 // How a record changes envelope balances, in its own currency.
 export function getEnvelopeDeltas(
   transaction: TransactionDTO,
-  externalAccountIds: Set<string>,
   bound: BoundBuckets = new Map(),
 ): Delta[] {
   const amount = parseFloat(transaction.amount)
   const { bucket_from: from, bucket_to: to } = transaction
-  const fromExternal = externalAccountIds.has(transaction.account_from)
-  const toExternal = externalAccountIds.has(transaction.account_to)
   // the budget of an expense or income: the non-default side, else the wallet
   const budget = to !== DEFAULT_BUCKET_ID ? to : from
 
@@ -65,15 +62,12 @@ export function getEnvelopeDeltas(
   ]
 
   const deltas: Delta[] = []
-  if (!fromExternal && toExternal) {
+  if (!accountTo) {
     deltas.push(on(budget, accountFrom, -amount))
-  } else if (fromExternal && !toExternal) {
+  } else if (!accountFrom) {
     deltas.push(on(from !== DEFAULT_BUCKET_ID ? from : to, accountTo, amount))
-  } else if (!fromExternal && !toExternal) {
-    deltas.push(on(from, accountFrom, -amount), on(to, accountTo, amount))
   } else {
-    // legacy external → external: part of spending moved to another envelope
-    deltas.push(on(from, null, amount), on(to, null, -amount))
+    deltas.push(on(from, accountFrom, -amount), on(to, accountTo, amount))
   }
   for (const r of transaction.reallocations ?? []) {
     const partAmount = parseFloat(r.amount)
@@ -94,7 +88,6 @@ interface EnvelopesParams {
   buckets: BucketsDTO
   transactions: TransactionDTO[]
   moves: MoveDTO[]
-  externalAccountIds: Set<string>
   spendingLimits: SpendingLimitsDTO
   currencyConfigs: CurrencyConfigsDTO
   accountProperties: AccountPropertiesDTO
@@ -149,7 +142,6 @@ export function buildEnvelopes({
   buckets,
   transactions,
   moves,
-  externalAccountIds,
   spendingLimits,
   currencyConfigs,
   accountProperties,
@@ -178,7 +170,7 @@ export function buildEnvelopes({
       if (converted != null) sums.set(bucketId, sums.get(bucketId)! + converted)
     }
   transactions.forEach((t) =>
-    getEnvelopeDeltas(t, externalAccountIds, bound).forEach(add(t.currency, t.datetime)),
+    getEnvelopeDeltas(t, bound).forEach(add(t.currency, t.datetime)),
   )
   moves.forEach((m) => getMoveDeltas(m, bound).forEach(add(m.currency, m.datetime)))
 

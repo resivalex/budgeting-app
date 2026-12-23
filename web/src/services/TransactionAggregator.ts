@@ -1,14 +1,11 @@
 import _ from 'lodash'
 import { TransactionDTO, AccountDetailsDTO } from '@/types'
-import { isExternalAccount } from '@/utils'
 
 export default class TransactionAggregator {
   transactions: TransactionDTO[]
-  externalAccountIds: Set<string>
 
-  constructor(transactions: any[], externalAccountIds: Set<string>) {
+  constructor(transactions: any[]) {
     this.transactions = transactions
-    this.externalAccountIds = externalAccountIds
   }
 
   getAccountDetails(): AccountDetailsDTO[] {
@@ -30,7 +27,7 @@ export default class TransactionAggregator {
     })
 
     const accountDetails = Object.keys(accountsStat)
-      .filter((account) => !isExternalAccount(account, this.externalAccountIds))
+      .filter((account) => account !== '') // '' is the outside world
       .map((account) => ({
         account,
         currency: accountsStat[account].currency,

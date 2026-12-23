@@ -50,13 +50,6 @@ export interface PayeeStepProps {
   onCollapse: () => void
 }
 
-export interface AccountFromStepProps {
-  isExpanded: boolean
-  onExpand: () => void
-  onComplete: () => void
-  onCollapse: () => void
-}
-
 export interface AccountToStepProps {
   isExpanded: boolean
   onExpand: () => void
@@ -99,7 +92,6 @@ const accountStep = 'account'
 const categoryStep = 'category'
 const budgetNameStep = 'budgetName'
 const payeeStep = 'payee'
-const accountFromStep = 'accountFrom'
 const accountToStep = 'accountTo'
 const bucketFromStep = 'bucketFrom'
 const bucketToStep = 'bucketTo'
@@ -108,6 +100,8 @@ const datetimeStep = 'datetime'
 
 function FormLayout({
   type,
+  bucketFrom,
+  bucketTo,
   AmountStep,
   CurrencyStep,
   TypeStep,
@@ -115,7 +109,6 @@ function FormLayout({
   CategoryStep,
   BudgetNameStep,
   PayeeStep,
-  AccountFromStep,
   AccountToStep,
   BucketFromStep,
   BucketToStep,
@@ -125,6 +118,8 @@ function FormLayout({
   SaveButton,
 }: {
   type: TransactionType | ''
+  bucketFrom: string
+  bucketTo: string
   AmountStep: (props: AmountStepProps) => React.ReactNode
   CurrencyStep: (props: CurrencyStepProps) => React.ReactNode
   TypeStep: (props: TypeStepProps) => React.ReactNode
@@ -132,7 +127,6 @@ function FormLayout({
   CategoryStep: (props: CategoryStepProps) => React.ReactNode
   BudgetNameStep: (props: BudgetNameStepProps) => React.ReactNode
   PayeeStep: (props: PayeeStepProps) => React.ReactNode
-  AccountFromStep: (props: AccountFromStepProps) => React.ReactNode
   AccountToStep: (props: AccountToStepProps) => React.ReactNode
   BucketFromStep: (props: BucketFromStepProps) => React.ReactNode
   BucketToStep: (props: BucketToStepProps) => React.ReactNode
@@ -144,6 +138,33 @@ function FormLayout({
   const [currentStep, setCurrentStep] = useState(amountStep)
   const collapseStep = () => setCurrentStep('')
   const combineAmountAndCurrency = currentStep !== amountStep && currentStep !== currencyStep
+
+  // Where the money is kept: hidden behind a link while it is the wallet.
+  const storageBucket = (
+    step: string,
+    value: string,
+    label: string,
+    Step: (props: BucketFromStepProps) => React.ReactNode,
+  ) =>
+    value !== 'default' || currentStep === step ? (
+      Step({
+        isExpanded: currentStep === step,
+        onExpand: () => setCurrentStep(step),
+        onComplete: collapseStep,
+        onCollapse: collapseStep,
+      })
+    ) : (
+      <button
+        type="button"
+        className="button is-ghost is-small px-0"
+        onClick={() => setCurrentStep(step)}
+      >
+        + {label}
+      </button>
+    )
+  const fromStorage = () =>
+    storageBucket(bucketFromStep, bucketFrom, 'из назначения', BucketFromStep)
+  const toStorage = () => storageBucket(bucketToStep, bucketTo, 'в назначение', BucketToStep)
 
   return (
     <div className="field p-2">
@@ -184,31 +205,32 @@ function FormLayout({
         alwaysShowOptionsIfEmpty: true,
         isExpanded: currentStep === typeStep,
         onExpand: () => setCurrentStep(typeStep),
-        onComplete: () => setCurrentStep(type === 'custom' ? accountFromStep : accountStep),
+        onComplete: () => setCurrentStep(accountStep),
       })}
-      {type === 'custom' ? (
+      {AccountStep({
+        isExpanded: currentStep === accountStep,
+        onExpand: () => setCurrentStep(accountStep),
+        onComplete: () => setCurrentStep(type === 'transfer' ? accountToStep : budgetNameStep),
+        onCollapse: collapseStep,
+      })}
+      {type === 'transfer' ? (
         <>
-          {AccountFromStep({
-            isExpanded: currentStep === accountFromStep,
-            onExpand: () => setCurrentStep(accountFromStep),
-            onComplete: () => setCurrentStep(accountToStep),
-            onCollapse: collapseStep,
-          })}
+          {fromStorage()}
           {AccountToStep({
             isExpanded: currentStep === accountToStep,
             onExpand: () => setCurrentStep(accountToStep),
-            onComplete: () => setCurrentStep(bucketFromStep),
+            onComplete: () => setCurrentStep(commentStep),
             onCollapse: collapseStep,
           })}
-          {BucketFromStep({
-            isExpanded: currentStep === bucketFromStep,
-            onExpand: () => setCurrentStep(bucketFromStep),
-            onComplete: () => setCurrentStep(bucketToStep),
-            onCollapse: collapseStep,
-          })}
-          {BucketToStep({
-            isExpanded: currentStep === bucketToStep,
-            onExpand: () => setCurrentStep(bucketToStep),
+          {toStorage()}
+        </>
+      ) : (
+        <>
+          {type === 'expense' && fromStorage()}
+          {type === 'income' && toStorage()}
+          {BudgetNameStep({
+            isExpanded: currentStep === budgetNameStep,
+            onExpand: () => setCurrentStep(budgetNameStep),
             onComplete: () => setCurrentStep(categoryStep),
             onCollapse: collapseStep,
           })}
@@ -224,44 +246,6 @@ function FormLayout({
             onComplete: () => setCurrentStep(commentStep),
             onCollapse: collapseStep,
           })}
-        </>
-      ) : (
-        <>
-          {AccountStep({
-            isExpanded: currentStep === accountStep,
-            onExpand: () => setCurrentStep(accountStep),
-            onComplete: () => setCurrentStep(type === 'transfer' ? accountToStep : budgetNameStep),
-            onCollapse: collapseStep,
-          })}
-          {type === 'transfer' ? (
-            AccountToStep({
-              isExpanded: currentStep === accountToStep,
-              onExpand: () => setCurrentStep(accountToStep),
-              onComplete: () => setCurrentStep(commentStep),
-              onCollapse: collapseStep,
-            })
-          ) : (
-            <>
-              {BudgetNameStep({
-                isExpanded: currentStep === budgetNameStep,
-                onExpand: () => setCurrentStep(budgetNameStep),
-                onComplete: () => setCurrentStep(categoryStep),
-                onCollapse: collapseStep,
-              })}
-              {CategoryStep({
-                isExpanded: currentStep === categoryStep,
-                onExpand: () => setCurrentStep(categoryStep),
-                onComplete: () => setCurrentStep(payeeStep),
-                onCollapse: collapseStep,
-              })}
-              {PayeeStep({
-                isExpanded: currentStep === payeeStep,
-                onExpand: () => setCurrentStep(payeeStep),
-                onComplete: () => setCurrentStep(commentStep),
-                onCollapse: collapseStep,
-              })}
-            </>
-          )}
         </>
       )}
       {CommentStep({
