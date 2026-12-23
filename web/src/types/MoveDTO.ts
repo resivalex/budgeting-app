@@ -2,7 +2,7 @@
 export interface MoveDTO {
   _id: string
   kind: 'move'
-  datetime: string
+  month: string // YYYY-MM-01; acts from the start of the month, has no time of its own
   bucket_from: string
   bucket_to: string
   amount: string

@@ -178,7 +178,9 @@ function Operations({
 
   if (operations.length === 0) return <p className="has-text-grey">Операций нет</p>
 
-  const dayOf = (o: EnvelopeOperation) => calendar.localTime(o.datetime).slice(0, 10)
+  // moves have no day: they act from the start of the month
+  const dayOf = (o: EnvelopeOperation) =>
+    o.transaction ? calendar.localTime(o.transaction.datetime).slice(0, 10) : ''
 
   return (
     <>
@@ -186,7 +188,7 @@ function Operations({
         <div key={o.id}>
           {(i === 0 || dayOf(operations[i - 1]) !== dayOf(o)) && (
             <div className="has-text-weight-semibold py-1 px-3" style={{ background: '#f3f3f3' }}>
-              {dayjs(dayOf(o)).format('D MMMM, dddd')}
+              {o.transaction ? dayjs(dayOf(o)).format('D MMMM, dddd') : 'Начало месяца'}
             </div>
           )}
           {o.transaction && (
@@ -281,14 +283,9 @@ function Plan({
                   )}
                 </span>
               </div>
-              {adjustments.map((a) => (
-                <div
-                  key={a.datetime}
-                  className="is-flex is-justify-content-space-between is-size-7"
-                >
-                  <span className="has-text-grey">
-                    {dayjs(calendar.localTime(a.datetime)).format('D MMMM')} · {a.comment}
-                  </span>
+              {adjustments.map((a, i) => (
+                <div key={i} className="is-flex is-justify-content-space-between is-size-7">
+                  <span className="has-text-grey">{a.comment}</span>
                   <span className="ml-2" style={{ whiteSpace: 'nowrap' }}>
                     {signed(a.amount, plan.currency)}
                   </span>

@@ -4,10 +4,10 @@ import { MoveDTO } from '@/types'
 
 const rawMovesAtom = atom<MoveDTO[]>([])
 
-// newest first
+// latest month first, transfers by plan before the others
 export const movesAtom = atom(
   (get) => get(rawMovesAtom),
   (_get, set, moves: MoveDTO[]) => {
-    set(rawMovesAtom, _.sortBy(moves, (m) => m.datetime).reverse())
+    set(rawMovesAtom, _.orderBy(moves, ['month', (m) => !m.plan], ['desc', 'asc']))
   },
 )

@@ -185,13 +185,7 @@ function prepare({
         getEnvelopeDeltas(t, bound),
       ),
     )
-    moves.forEach((m) =>
-      visitAll(
-        { move: m, month: calendar.monthOf(m.datetime) },
-        m.currency,
-        getMoveDeltas(m, bound),
-      ),
-    )
+    moves.forEach((m) => visitAll({ move: m, month: m.month }, m.currency, getMoveDeltas(m, bound)))
   }
 
   const accountName = new Map(accountProperties.accounts.map((a) => [a.id, a.name]))
@@ -231,7 +225,6 @@ export const FIRST_TRANSFER_MONTH = '2026-12-01'
 
 export interface EnvelopeOperation {
   id: string
-  datetime: string
   // change of the envelope in its currency; 0: a purchase of this budget paid from another envelope
   amount: number
   transaction?: TransactionDTO
@@ -250,7 +243,7 @@ export interface EnvelopeMonth extends EnvelopeInfo {
   categories: string[]
   toTransfer: number | null // plan − opening − planned; negative: the excess goes back to the wallet
   toTransferFromWallet: number | null // the same in the wallet's currency
-  operations: EnvelopeOperation[] // newest first
+  operations: EnvelopeOperation[] // newest first, moves (the start of the month) last
 }
 
 // One month of every envelope, cfg:buckets order.
@@ -282,12 +275,11 @@ export function buildEnvelopeMonth(params: EnvelopesParams, month: string): Enve
     amount: number,
     record: Omit<EnvelopeRecord, 'month'>,
   ) => {
-    const { _id: id, datetime } = (record.transaction ?? record.move)!
+    const { _id: id } = (record.transaction ?? record.move)!
     const ofEnvelope = operations.get(bucketId)
     if (!ofEnvelope) return
     const operation = ofEnvelope.get(id) ?? {
       id,
-      datetime,
       amount: 0,
       transaction: record.transaction,
       move: record.move,
@@ -343,7 +335,9 @@ export function buildEnvelopeMonth(params: EnvelopesParams, month: string): Enve
       operations: [...operations.get(e.id)!.values()]
         // a transfer inside one envelope changes nothing
         .filter((o) => o.amount !== 0 || budgeted.get(o.id)?.has(e.id))
-        .sort((a, b) => b.datetime.localeCompare(a.datetime)),
+        .sort((a, b) =>
+          (b.transaction?.datetime ?? '').localeCompare(a.transaction?.datetime ?? ''),
+        ),
     }
   })
 }

@@ -7,7 +7,6 @@ import {
   TimeZonesDTO,
 } from '@/types'
 import { DbService } from '@/services'
-import { convertToUtcTime } from '@/utils/date-utils'
 import { MonthCalendar, shiftMonth } from '@/utils/month-calendar'
 import _ from 'lodash'
 import { BucketPosting, DEFAULT_BUCKET_ID, getBucketPostings } from './BucketPostings'
@@ -88,7 +87,7 @@ class BudgetsDomain {
       if (!reason.trim()) throw new Error('An adjustment needs a reason')
       existingMonth.adjustments = [
         ...(existingMonth.adjustments ?? []),
-        { datetime: convertToUtcTime(new Date()), amount: change, comment: reason.trim() },
+        { amount: change, comment: reason.trim() },
       ]
       existingMonth.amount = amount
     } else if (existingMonth) {

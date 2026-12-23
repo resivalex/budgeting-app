@@ -6,12 +6,7 @@ import { BucketDTO, MoveDTO } from '@/types'
 import { BudgetResult, DEFAULT_BUCKET_ID, EnvelopeMonth } from '@/domain'
 import type { CurrencyWeight } from '@/hooks/useBudgetsDomain'
 import type { MonthCalendar } from '@/utils/month-calendar'
-import {
-  convertCurrencyCodeToSymbol,
-  convertToLocaleTime,
-  convertToUtcTime,
-  formatFinancialAmount,
-} from '@/utils'
+import { convertCurrencyCodeToSymbol, formatFinancialAmount } from '@/utils'
 import BudgetProgressBar from './BudgetProgressBar'
 import EnvelopeModal from './EnvelopeModal'
 
@@ -78,7 +73,7 @@ export default function Envelopes({
   const total = budgets[0]
   const rest = budgets[budgets.length - 1]
   const budgetOf = new Map(budgets.map((b) => [b.bucketId, b]))
-  const monthMoves = moves.filter((m) => calendar.monthOf(m.datetime) === month)
+  const monthMoves = moves.filter((m) => m.month === month)
 
   const monthOptions = availableMonths
     .map((m) => ({ value: m, label: dayjs(m).format('MMMM YYYY') }))
@@ -88,7 +83,7 @@ export default function Envelopes({
     setEditing({
       _id: 'move:' + uuidv4(),
       kind: 'move',
-      datetime: convertToUtcTime(new Date()),
+      month,
       bucket_from: DEFAULT_BUCKET_ID,
       bucket_to: '',
       amount: '',
@@ -162,6 +157,7 @@ export default function Envelopes({
           <Transfers
             envelopes={others.filter(needsTransfer)}
             wallet={wallet}
+            month={month}
             isForecast={month > currentMonth}
             onSave={onSave}
           />
@@ -214,9 +210,7 @@ export default function Envelopes({
               <span className="is-size-7">{money(parseFloat(m.amount), m.currency)}</span>
             </div>
             <div className="is-size-7 has-text-grey">
-              {calendar.localTime(m.datetime).slice(0, 16)}
-              {m.plan && ' · по плану'}
-              {m.comment && ` · ${m.comment}`}
+              {[m.plan && 'По плану', m.comment].filter(Boolean).join(' · ')}
             </div>
           </div>
         ))}
@@ -328,11 +322,13 @@ function Card({
 function Transfers({
   envelopes,
   wallet,
+  month,
   isForecast,
   onSave,
 }: {
   envelopes: EnvelopeMonth[]
   wallet: EnvelopeMonth
+  month: string
   isForecast: boolean
   onSave: (move: MoveDTO) => Promise<void>
 }) {
@@ -347,7 +343,7 @@ function Transfers({
         await onSave({
           _id: 'move:' + uuidv4(),
           kind: 'move',
-          datetime: convertToUtcTime(new Date()),
+          month,
           bucket_from: isTopUp ? wallet.id : e.id,
           bucket_to: isTopUp ? e.id : wallet.id,
           amount: Math.abs(e.toTransfer!).toFixed(2),
@@ -433,16 +429,12 @@ function MoveForm({
   useEffect(() => {
     formRef.current?.scrollIntoView({ block: 'nearest' })
   }, [])
-  const [localTime, setLocalTime] = useState(
-    convertToLocaleTime(move.datetime).replace(' ', 'T').slice(0, 16),
-  )
   const amount = parseFloat(draft.amount.replace(',', '.'))
   const isValid =
     draft.bucket_from !== '' &&
     draft.bucket_to !== '' &&
     draft.bucket_from !== draft.bucket_to &&
-    amount > 0 &&
-    dayjs(localTime).isValid()
+    amount > 0
   const set = (field: keyof MoveDTO) => (e: { target: { value: string } }) =>
     setDraft({ ...draft, [field]: e.target.value })
 
@@ -490,22 +482,15 @@ function MoveForm({
           />
         </div>
       </div>
-      <label className="label is-small mb-1">Дата и время</label>
-      <input
-        className="input is-small"
-        type="datetime-local"
-        value={localTime}
-        onChange={(e) => setLocalTime(e.target.value)}
-      />
+      <label className="label is-small mb-1">Месяц</label>
+      <p className="is-size-7">{dayjs(move.month).format('MMMM YYYY')}</p>
       <label className="label is-small mt-2 mb-1">Комментарий</label>
       <input className="input is-small" value={draft.comment} onChange={set('comment')} />
       <div className="buttons mt-3">
         <button
           className="button is-small is-info"
           disabled={!isValid}
-          onClick={() =>
-            onSave({ ...draft, amount: amount.toFixed(2), datetime: convertToUtcTime(localTime) })
-          }
+          onClick={() => onSave({ ...draft, amount: amount.toFixed(2) })}
         >
           Сохранить
         </button>
