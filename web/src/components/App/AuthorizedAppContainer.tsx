@@ -8,7 +8,7 @@ import { useTransactionsDomain, useSyncDomain, useSettingsDomain } from '@/hooks
 import { AuthDomain } from '@/domain'
 import { deriveAccount } from '@/utils'
 import { v4 as uuidv4 } from 'uuid'
-import { useAtom, useAtomValue } from 'jotai'
+import { useAtom } from 'jotai'
 import { reviewTransactionsAtom } from '@/state'
 
 const instanceId = uuidv4()

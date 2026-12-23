@@ -13,7 +13,7 @@ The form guides users through fields one at a time. See [FormInputs PRD](./FormI
 Supports income, expense, and transfer types. For transaction type derivation rules, see [Domain PRD](../../domain/PRD.md).
 
 - **Transfer**: Origin and destination accounts are independent and may be equal.
-- **Storage bucket**: optional «из назначения» (expense, transfer) and «в назначение» (income, transfer), hidden behind a link while it is the default bucket.
+- **Storage bucket**: optional «из назначения» and «в назначение» of a transfer, hidden behind a link while it is the default bucket. Expense and income take their envelope from the budget; the field shows there only on records that already have it.
 
 ## Field Visibility by Type
 

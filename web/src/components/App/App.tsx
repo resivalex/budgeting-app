@@ -7,7 +7,6 @@ import Menu from './Menu'
 import { HomeContainer } from '@/components/Home'
 import { TransactionFormContainer } from '@/components/TransactionForm'
 import { BudgetsContainer } from '../Budgets'
-import { BucketsContainer } from '../Buckets'
 import { EnvelopesContainer } from '../Envelopes'
 import { MoveDTO, TransactionDTO, TransactionsAggregations } from '@/types'
 import { appVersion } from '@/version'
@@ -193,7 +192,6 @@ export default function App({
                 />
               }
             />
-            <Route path="/buckets" element={<BucketsContainer />} />
             <Route
               path="/envelopes"
               element={<EnvelopesContainer onSave={onSaveMove} onDelete={onDeleteMove} />}

@@ -94,16 +94,6 @@ const Menu: React.FC<Props> = ({ handleLogout, appVersion }) => {
             Бюджеты
           </Link>
           <Link
-            to="/buckets"
-            className={classNames('navbar-item', {
-              'has-background-white-bis': location.pathname === '/buckets',
-            })}
-            onClick={toggleMenu}
-            replace
-          >
-            Назначения
-          </Link>
-          <Link
             to="/envelopes"
             className={classNames('navbar-item', {
               'has-background-white-bis': location.pathname === '/envelopes',

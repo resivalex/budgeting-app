@@ -139,7 +139,8 @@ function FormLayout({
   const collapseStep = () => setCurrentStep('')
   const combineAmountAndCurrency = currentStep !== amountStep && currentStep !== currencyStep
 
-  // Where the money is kept: hidden behind a link while it is the wallet.
+  // The envelope a transfer takes from or puts into: a link while it is the wallet.
+  // Expense and income take theirs from the budget; old records that have one still show it.
   const storageBucket = (
     step: string,
     value: string,
@@ -153,7 +154,7 @@ function FormLayout({
         onComplete: collapseStep,
         onCollapse: collapseStep,
       })
-    ) : (
+    ) : type === 'transfer' ? (
       <button
         type="button"
         className="button is-ghost is-small px-0"
@@ -161,7 +162,7 @@ function FormLayout({
       >
         + {label}
       </button>
-    )
+    ) : null
   const fromStorage = () =>
     storageBucket(bucketFromStep, bucketFrom, 'из назначения', BucketFromStep)
   const toStorage = () => storageBucket(bucketToStep, bucketTo, 'в назначение', BucketToStep)

@@ -1,10 +1,9 @@
-// Values the app shows on «Счета», «Бюджеты» and «Назначения», computed by the app's own code from a /backup dump.
+// Values the app shows on «Счета», «Бюджеты» and «Конверты», computed by the app's own code from a /backup dump.
 // Same output as .claude/skills/budget-ops/app_values.py. Run from the repo root in the web dev container:
 //
 //   docker exec -i budgeting_app__web__dev sh -c 'cd /app && npx esbuild scripts/app-values.ts --bundle --platform=node --log-level=warning --outfile=/tmp/app-values.cjs && TZ=Europe/Belgrade node /tmp/app-values.cjs' < data/baseline-2026-12-11/dump.json > values.json
 import { readFileSync } from 'fs'
 import BudgetsDomain from '@/domain/BudgetsDomain'
-import BucketsDomain from '@/domain/BucketsDomain'
 import { buildEnvelopes } from '@/domain/EnvelopesDomain'
 import TransactionAggregator from '@/services/TransactionAggregator'
 import { mergeAccountDetailsAndProperties } from '@/utils/account-coloring'
@@ -109,42 +108,7 @@ for (const month of months) {
   }
 }
 
-// «Назначения»: one view per main currency the app offers (currencies of transactions)
-const nameOf = new Map(accountProperties.accounts.map((a) => [a.id, a.name]))
 const currencies = [...new Set(transactions.map((t) => t.currency))].sort()
-const bucketViews: Record<string, unknown> = {}
-for (const mainCurrency of currencies) {
-  const view = BucketsDomain.buildBucketBalanceView({
-    buckets,
-    transactions,
-    accountProperties,
-    currencyConfigs,
-    mainCurrency,
-  })
-  bucketViews[mainCurrency] = {
-    rates: Object.fromEntries(
-      [...view.latestRates]
-        .sort((a, b) => (a.currency < b.currency ? -1 : 1))
-        .map((r) => [r.currency, { rate: fmt(r.rate), date: r.date }]),
-    ),
-    buckets: view.buckets.map((b) => ({
-      name: b.name,
-      total: fmt(
-        Object.values(b.ownerTotals)
-          .filter((v): v is number => v != null)
-          .reduce((sum, v) => sum + v, 0),
-      ),
-      owners: Object.fromEntries(
-        Object.entries(b.ownerTotals).map(([o, v]) => [o, v == null ? null : fmt(v)]),
-      ),
-      balances: b.balances.map((x) => ({
-        account: nameOf.get(x.account) ?? x.account,
-        currency: x.currency,
-        balance: fmt(x.balance),
-      })),
-    })),
-  }
-}
 
 // «Конверты»: each envelope in its own currency; every record at the rates of its month
 const envelopeViews = buildEnvelopes({
@@ -158,5 +122,5 @@ const envelopeViews = buildEnvelopes({
 }).map((e) => ({ name: e.name, currency: e.currency, balance: fmt(e.balance) }))
 
 console.log(
-  JSON.stringify({ accounts, budgets, buckets: bucketViews, envelopes: envelopeViews }, null, 1),
+  JSON.stringify({ accounts, budgets, envelopes: envelopeViews }, null, 1),
 )

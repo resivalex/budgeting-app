@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { useAtomValue } from 'jotai'
 import { useColoredAccounts } from '@/hooks'
 import { accountPropertiesAtom, currencyConfigsAtom, transactionsAggregationsAtom } from '@/state'
-import { BucketsDomain } from '@/domain'
+import { CurrencyRatesDomain } from '@/domain'
 import Home, { AccountGroup } from './Home'
 
 const GROUPING_KEY = 'homeGrouping'
@@ -29,7 +29,7 @@ export default function HomeContainer() {
   const groups = useMemo((): AccountGroup[] | null => {
     if (!grouping) return null
     const rates = new Map(
-      BucketsDomain.buildLatestRates(currencyConfigs, viewCurrency).map((r) => [
+      CurrencyRatesDomain.buildLatestRates(currencyConfigs, viewCurrency).map((r) => [
         r.currency,
         r.rate,
       ]),

@@ -15,7 +15,6 @@ Offline-first React PWA providing personal budget tracking, multi-currency suppo
 - **Authentication**: Password-based login with session persistence across reloads
 - **Transaction Management**: Step-by-step guided entry with automatic bucket assignment from category; filtering by account/payee/comment/category/bucket with cross-language search (see [Transactions PRD](./src/components/Transactions/PRD.md), [TransactionForm PRD](./src/components/TransactionForm/PRD.md))
 - **Budget Tracking**: Monthly budget overview with color-coded progress; spending computed from bucket assignments; "Другое" (Rest) collects unassigned transactions (see [Budgets PRD](./src/components/Budgets/PRD.md))
-- **Bucket Balances**: Per-currency balance totals computed from transactions (see [Buckets PRD](./src/components/Buckets/PRD.md))
 - **Account Dashboard**: Color-coded account balances overview (see [Home PRD](./src/components/Home/PRD.md))
 - **Data Export**: CSV export with timestamped filenames
 - **Configuration**: Bucket definitions and spending limits managed locally and synced with remote database
@@ -27,4 +26,3 @@ Offline-first React PWA providing personal budget tracking, multi-currency suppo
 - [Transactions](./src/components/Transactions/PRD.md) — Transaction list and filtering
 - [TransactionForm](./src/components/TransactionForm/PRD.md) — Transaction creation/editing
 - [Budgets](./src/components/Budgets/PRD.md) — Budget management
-- [Buckets](./src/components/Buckets/PRD.md) — Bucket balances
