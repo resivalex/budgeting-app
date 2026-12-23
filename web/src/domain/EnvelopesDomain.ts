@@ -221,12 +221,12 @@ export interface EnvelopeMonth extends EnvelopeInfo {
   spent: number // expenses minus refunds
   exchange: number // the wallet only: what the change of rates did to the money on the accounts
   available: number
-  availableInPlanCurrency: number | null // null: no plan
+  planRate: number | null // one unit of the plan's currency in the envelope's; null: no plan
   plan: MonthSpendingLimit | null
   categories: string[]
   toTransfer: number | null // plan − opening − planned; negative: the excess goes back to the wallet
   toTransferFromWallet: number | null // the same in the wallet's currency
-  operations: EnvelopeOperation[] // newest first, moves (the start of the month) last
+  operations: EnvelopeOperation[] // newest first, moves (the start of the month) last, in the order of cards
 }
 
 // One month of every envelope, cfg:buckets order.
@@ -243,7 +243,7 @@ export function buildEnvelopeMonth(params: EnvelopesParams, month: string): Enve
       spent: 0,
       exchange: 0,
       available: 0,
-      availableInPlanCurrency: null,
+      planRate: null,
       plan: limit?.monthLimits.find((m) => m.date === month) ?? null,
       categories: limit?.categories ?? [],
       toTransfer: null,
@@ -318,6 +318,12 @@ export function buildEnvelopeMonth(params: EnvelopesParams, month: string): Enve
     ids.forEach((bucketId) => addOperation(bucketId, 0, { transaction: t }))
   }
 
+  // cards go common envelopes first; one side of a move is the envelope itself, so the sum orders by the other
+  const cards = [...infos.filter((e) => e.isCommon), ...infos.filter((e) => !e.isCommon)]
+  const rank = new Map(cards.map((e, i) => [e.id, i]))
+  const moveRank = (m?: MoveDTO) =>
+    m ? (rank.get(m.bucket_from) ?? 0) + (rank.get(m.bucket_to) ?? 0) : 0
+
   const flows = (e: EnvelopeMonth) => e.income + e.planned + e.moved - e.spent
   envelopes.forEach((e) => (e.available = e.opening + flows(e)))
 
@@ -342,17 +348,18 @@ export function buildEnvelopeMonth(params: EnvelopesParams, month: string): Enve
   return envelopes.map((e) => {
     const plan = e.plan && convert(e.id, e.plan.amount, e.plan.currency, month)
     const toTransfer = plan != null && isPlannable(e) ? plan - e.opening - e.planned : null
-    const planRate = e.plan && convert(e.id, 1, e.plan.currency, month)
     return {
       ...e,
-      availableInPlanCurrency: planRate && e.available / planRate,
+      planRate: e.plan && convert(e.id, 1, e.plan.currency, month),
       toTransfer,
       toTransferFromWallet: toTransfer && convert(DEFAULT_BUCKET_ID, toTransfer, e.currency, month),
       operations: [...operations.get(e.id)!.values()]
         // a transfer inside one envelope changes nothing
         .filter((o) => o.amount !== 0 || budgeted.get(o.id)?.has(e.id))
-        .sort((a, b) =>
-          (b.transaction?.datetime ?? '').localeCompare(a.transaction?.datetime ?? ''),
+        .sort(
+          (a, b) =>
+            (b.transaction?.datetime ?? '').localeCompare(a.transaction?.datetime ?? '') ||
+            moveRank(a.move) - moveRank(b.move),
         ),
     }
   })

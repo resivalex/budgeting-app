@@ -2,7 +2,13 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import dayjs from 'dayjs'
 import { MoveDTO, TransactionDTO } from '@/types'
-import { BudgetResult, EnvelopeMonth, EnvelopeOperation, isPlannable } from '@/domain'
+import {
+  BudgetResult,
+  DEFAULT_BUCKET_ID,
+  EnvelopeMonth,
+  EnvelopeOperation,
+  isPlannable,
+} from '@/domain'
 import type { MonthCalendar } from '@/utils/month-calendar'
 import { convertCurrencyCodeToSymbol, formatFinancialAmount } from '@/utils'
 import TransactionTile from '../Transactions/Transaction/TransactionTile'
@@ -101,7 +107,7 @@ export default function EnvelopeModal(props: Props) {
               )}
               <Operations
                 operations={operations}
-                isBudgetOnly={!envelope}
+                envelopeId={envelope?.id ?? null}
                 currency={envelope?.currency ?? ''}
                 calendar={calendar}
                 bucketName={props.bucketName}
@@ -156,10 +162,19 @@ function Balance({ envelope: e, isPast }: { envelope: EnvelopeMonth; isPast: boo
   )
 }
 
+// Only the other side of the move: the window already names this one.
+function moveTitle(move: MoveDTO, envelopeId: string | null, bucketName: (id: string) => string) {
+  const isIncoming = move.bucket_to === envelopeId
+  const other = isIncoming ? move.bucket_from : move.bucket_to
+  if (other === DEFAULT_BUCKET_ID) return isIncoming ? 'Из Кошелька' : 'В Кошелёк'
+  if (envelopeId === DEFAULT_BUCKET_ID) return bucketName(other)
+  return `${isIncoming ? 'Из' : 'В'} «${bucketName(other)}»`
+}
+
 // Days are cut by the zone of the month, so a record of this month never shows a date of another one.
 function Operations({
   operations,
-  isBudgetOnly,
+  envelopeId,
   currency,
   calendar,
   bucketName,
@@ -167,7 +182,7 @@ function Operations({
   onRemove,
 }: {
   operations: EnvelopeOperation[]
-  isBudgetOnly: boolean
+  envelopeId: string | null // null: only a budget
   currency: string
   calendar: MonthCalendar
   bucketName: (id: string) => string
@@ -194,7 +209,7 @@ function Operations({
           )}
           {o.transaction && (
             // paid from another envelope: counted in the budget, this envelope is untouched
-            <div style={!isBudgetOnly && o.amount === 0 ? { opacity: 0.5 } : undefined}>
+            <div style={envelopeId && o.amount === 0 ? { opacity: 0.5 } : undefined}>
               <TransactionTile
                 t={o.transaction}
                 onDimensionsChange={() => {}}
@@ -208,12 +223,9 @@ function Operations({
               onClick={() => onMoveClick(o.move!)}
             >
               <div>
-                <div>
-                  {bucketName(o.move.bucket_from)} → {bucketName(o.move.bucket_to)}
-                </div>
+                <div>{moveTitle(o.move, envelopeId, bucketName)}</div>
                 <div className="is-size-7 has-text-grey">
-                  {o.move.plan ? 'По плану' : 'Перенос'}
-                  {o.move.comment && ` · ${o.move.comment}`}
+                  {o.move.comment || (o.move.plan ? 'По плану' : 'Перенос')}
                 </div>
               </div>
               <div style={{ whiteSpace: 'nowrap' }}>{signed(o.amount, currency)}</div>

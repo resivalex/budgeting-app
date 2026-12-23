@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 import dayjs from 'dayjs'
 import Select from 'react-select'
 import { v4 as uuidv4 } from 'uuid'
@@ -65,6 +65,7 @@ export default function Envelopes({
 }: Props) {
   const [editing, setEditing] = useState<MoveDTO | null>(null)
   const [openId, setOpenId] = useState('')
+  const [isSaving, setIsSaving] = useState(false)
   const bucketName = (id: string) => buckets.find((b) => b.id === id)?.name ?? id
 
   const currentMonth = calendar.currentMonth()
@@ -73,7 +74,8 @@ export default function Envelopes({
   const total = budgets[0]
   const rest = budgets[budgets.length - 1]
   const budgetOf = new Map(budgets.map((b) => [b.bucketId, b]))
-  const monthMoves = moves.filter((m) => m.month === month)
+  const pending = month >= currentMonth ? others.filter(needsTransfer) : []
+  const isForecast = month > currentMonth
 
   const monthOptions = availableMonths
     .map((m) => ({ value: m, label: dayjs(m).format('MMMM YYYY') }))
@@ -92,23 +94,55 @@ export default function Envelopes({
     })
   }
 
+  // Transfers that bring the envelopes to their plans.
+  async function transfer(selected: EnvelopeMonth[]) {
+    setIsSaving(true)
+    try {
+      for (const e of selected) {
+        const isTopUp = e.toTransfer! > 0
+        await onSave({
+          _id: 'move:' + uuidv4(),
+          kind: 'move',
+          month,
+          bucket_from: isTopUp ? DEFAULT_BUCKET_ID : e.id,
+          bucket_to: isTopUp ? e.id : DEFAULT_BUCKET_ID,
+          amount: Math.abs(e.toTransfer!).toFixed(2),
+          currency: e.currency,
+          comment: '',
+          plan: true,
+        })
+      }
+    } finally {
+      setIsSaving(false)
+    }
+  }
+
   function renderEnvelope(e: EnvelopeMonth) {
     const budget = e.plan ? budgetOf.get(e.id) : undefined
+    // the money is shown in the plan's currency when there is a plan
+    const [rate, currency] = budget && e.planRate ? [e.planRate, budget.currency] : [1, e.currency]
     return (
       <Card
         key={e.id}
         name={e.name}
         color={e.color}
-        left={budget ? e.availableInPlanCurrency : e.available}
-        leftCurrency={budget?.currency ?? e.currency}
+        left={e.available / rate}
+        leftCurrency={currency}
         plan={budget?.amount ?? null}
         spent={budget?.spentAmount ?? e.spent}
         currency={budget?.currency ?? e.currency}
-        toTransfer={month >= currentMonth && needsTransfer(e) ? e.toTransfer : null}
-        toTransferCurrency={e.currency}
+        movement={movement(e, rate, currency)}
         expectationRatio={expectationRatio}
         onClick={() => setOpenId(e.id)}
-      />
+      >
+        {pending.includes(e) && (
+          <TransferLine
+            envelope={e}
+            isDisabled={isSaving}
+            onTransfer={isForecast ? null : () => transfer([e])}
+          />
+        )}
+      </Card>
     )
   }
 
@@ -122,8 +156,6 @@ export default function Envelopes({
         plan={id === REST ? null : budget.amount}
         spent={budget.spentAmount}
         currency={budget.currency}
-        toTransfer={null}
-        toTransferCurrency=""
         expectationRatio={expectationRatio}
         onClick={() => setOpenId(id)}
       />
@@ -155,14 +187,32 @@ export default function Envelopes({
         />
       </div>
       <div className="box py-0 px-2" style={{ flex: 1, overflow: 'scroll' }}>
-        {month >= currentMonth && wallet && (
-          <Transfers
-            envelopes={others.filter(needsTransfer)}
-            wallet={wallet}
-            month={month}
-            isForecast={month > currentMonth}
-            onSave={onSave}
-          />
+        {pending.length > 0 && wallet && (
+          <div className="box my-2 py-2 px-2 is-flex is-justify-content-space-between is-align-items-center">
+            <div>
+              <div>Конвертов к переводу: {pending.length}</div>
+              <div className="is-size-7 has-text-grey">
+                {isForecast && 'Прогноз по остаткам на сегодня. '}В конверте «{wallet.name}»
+                останется{' '}
+                <span style={{ whiteSpace: 'nowrap' }}>
+                  {money(
+                    wallet.available -
+                      pending.reduce((sum, e) => sum + (e.toTransferFromWallet ?? 0), 0),
+                    wallet.currency,
+                  )}
+                </span>
+              </div>
+            </div>
+            {!isForecast && (
+              <button
+                className="button is-small is-info ml-2"
+                disabled={isSaving}
+                onClick={() => transfer(pending)}
+              >
+                Перевести всё
+              </button>
+            )}
+          </div>
         )}
 
         <div className="py-2 is-flex is-justify-content-flex-end">
@@ -197,25 +247,6 @@ export default function Envelopes({
         {rest && rest.transactions.length > 0 && (
           <div className="mt-5">{renderBudget(REST, rest)}</div>
         )}
-
-        {monthMoves.length > 0 && <p className="has-text-grey is-size-7 mt-5">Переносы</p>}
-        {monthMoves.map((m) => (
-          <div
-            key={m._id}
-            className="box my-2 py-2 px-2 is-clickable"
-            onClick={() => setEditing(m)}
-          >
-            <div className="is-flex is-justify-content-space-between">
-              <span>
-                {bucketName(m.bucket_from)} → {bucketName(m.bucket_to)}
-              </span>
-              <span className="is-size-7">{money(parseFloat(m.amount), m.currency)}</span>
-            </div>
-            <div className="is-size-7 has-text-grey">
-              {[m.plan && 'По плану', m.comment].filter(Boolean).join(' · ')}
-            </div>
-          </div>
-        ))}
 
         {currencyWeights.length > 0 && (
           <div className="mt-5 mb-2" style={{ fontSize: '0.85rem', color: '#888' }}>
@@ -261,10 +292,10 @@ function Card({
   plan,
   spent,
   currency,
-  toTransfer,
-  toTransferCurrency,
+  movement = null,
   expectationRatio,
   onClick,
+  children,
 }: {
   name: string
   color: string
@@ -273,10 +304,10 @@ function Card({
   plan: number | null
   spent: number
   currency: string
-  toTransfer: number | null
-  toTransferCurrency: string
+  movement?: string | null
   expectationRatio: number | null
   onClick: () => void
+  children?: ReactNode
 }) {
   const isNegative = left !== null && left <= -0.5
   return (
@@ -303,110 +334,59 @@ function Card({
             </div>
           )}
           {(plan !== null || Math.abs(spent) >= 0.5) && (
-            <div className="is-flex is-justify-content-space-between is-size-7 has-text-grey">
-              <span>
-                потрачено {money(spent, currency)}
-                {plan !== null && ` из ${money(plan, currency)}`}
-              </span>
-              {toTransfer !== null && (
-                <span>
-                  {toTransfer > 0 ? 'перевести ' : 'вернуть '}
-                  {money(Math.abs(toTransfer), toTransferCurrency)}
-                </span>
-              )}
+            <div className="is-size-7 has-text-grey">
+              потрачено {money(spent, currency)}
+              {plan !== null && ` из ${money(plan, currency)}`}
             </div>
           )}
+          {movement && <div className="is-size-7 has-text-grey">{movement}</div>}
+          {children}
         </div>
       </div>
     </div>
   )
 }
 
-// What to move so that every envelope starts the month with its plan.
-function Transfers({
-  envelopes,
-  wallet,
-  month,
-  isForecast,
-  onSave,
-}: {
-  envelopes: EnvelopeMonth[]
-  wallet: EnvelopeMonth
-  month: string
-  isForecast: boolean
-  onSave: (move: MoveDTO) => Promise<void>
-}) {
-  const [isSaving, setIsSaving] = useState(false)
-  if (envelopes.length === 0) return null
-
-  async function transfer(selected: EnvelopeMonth[]) {
-    setIsSaving(true)
-    try {
-      for (const e of selected) {
-        const isTopUp = e.toTransfer! > 0
-        await onSave({
-          _id: 'move:' + uuidv4(),
-          kind: 'move',
-          month,
-          bucket_from: isTopUp ? wallet.id : e.id,
-          bucket_to: isTopUp ? e.id : wallet.id,
-          amount: Math.abs(e.toTransfer!).toFixed(2),
-          currency: e.currency,
-          comment: '',
-          plan: true,
-        })
-      }
-    } finally {
-      setIsSaving(false)
-    }
+// Where the money of the month came from; null when nothing was moved.
+function movement(e: EnvelopeMonth, rate: number, currency: string): string | null {
+  const isSeen = (amount: number) => Math.abs(amount) >= 0.5
+  const signed = (amount: number) => `${amount > 0 ? '+' : ''}${formatFinancialAmount(amount)}`
+  if (e.id === DEFAULT_BUCKET_ID) {
+    const parts = [
+      isSeen(e.planned) &&
+        `${e.planned < 0 ? 'переведено в конверты' : 'возвращено из конвертов'} ${money(Math.abs(e.planned), currency)}`,
+      isSeen(e.moved) && `переносы ${signed(e.moved)} ${convertCurrencyCodeToSymbol(currency)}`,
+    ]
+    return parts.filter(Boolean).join(' · ') || null
   }
+  const moved = (e.planned + e.moved) / rate
+  if (!isSeen(moved)) return null
+  return `остаток ${formatFinancialAmount(e.opening / rate)} · переведено ${signed(moved)}`
+}
 
-  const walletAfter =
-    wallet.available - envelopes.reduce((sum, e) => sum + (e.toTransferFromWallet ?? 0), 0)
-
+// What to move so that the envelope starts the month with its plan.
+function TransferLine({
+  envelope: e,
+  isDisabled,
+  onTransfer,
+}: {
+  envelope: EnvelopeMonth
+  isDisabled: boolean
+  onTransfer: (() => void) | null // null: a forecast
+}) {
+  const text = `${e.toTransfer! > 0 ? 'Перевести' : 'Вернуть'} ${money(Math.abs(e.toTransfer!), e.currency, 2)}`
+  if (!onTransfer) return <div className="is-size-7 has-text-grey">{text}</div>
   return (
-    <div className="box my-2 py-2 px-2">
-      <p className="has-text-weight-semibold">
-        {isForecast ? 'К переводу, прогноз по остаткам на сегодня' : 'К переводу'}
-      </p>
-      {envelopes.map((e) => (
-        <div
-          key={e.id}
-          className="is-flex is-justify-content-space-between is-align-items-center mt-2"
-        >
-          <span className="is-size-7">
-            {e.toTransfer! > 0 ? `${wallet.name} → ${e.name}` : `${e.name} → ${wallet.name}`}
-          </span>
-          <span className="is-flex is-align-items-center" style={{ whiteSpace: 'nowrap' }}>
-            <span className="is-size-7">{money(Math.abs(e.toTransfer!), e.currency, 2)}</span>
-            {!isForecast && (
-              <button
-                className="button is-small ml-2"
-                disabled={isSaving}
-                onClick={() => transfer([e])}
-              >
-                Перевести
-              </button>
-            )}
-          </span>
-        </div>
-      ))}
-      <div className="is-flex is-justify-content-space-between is-align-items-center mt-3">
-        <span className="is-size-7 has-text-grey">
-          Останется в конверте «{wallet.name}»:{' '}
-          <span style={{ whiteSpace: 'nowrap' }}>{money(walletAfter, wallet.currency)}</span>
-        </span>
-        {!isForecast && envelopes.length > 1 && (
-          <button
-            className="button is-small is-info ml-2"
-            disabled={isSaving}
-            onClick={() => transfer(envelopes)}
-          >
-            Перевести всё
-          </button>
-        )}
-      </div>
-    </div>
+    <button
+      className="button is-small mt-1"
+      disabled={isDisabled}
+      onClick={(event) => {
+        event.stopPropagation() // the card itself opens the window
+        onTransfer()
+      }}
+    >
+      {text}
+    </button>
   )
 }
 
@@ -429,7 +409,7 @@ function MoveForm({
 }) {
   const [draft, setDraft] = useState(move)
   const formRef = useRef<HTMLDivElement>(null)
-  // a move is opened from the list far below the form
+  // a move is opened from the window of a card that may be far below the form
   useEffect(() => {
     formRef.current?.scrollIntoView({ block: 'nearest' })
   }, [])
