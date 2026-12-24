@@ -187,7 +187,8 @@ class BudgetsDomain {
       amount: totalLimit.amount,
       breakdown: totalLimit.breakdown,
       categories: totalLimit.categories,
-      transactions: commonBudgets.flatMap((b) => b.transactions),
+      // a purchase split between budgets is in each of them
+      transactions: _.uniq(commonBudgets.flatMap((b) => b.transactions)),
       spentAmount: commonBudgets.reduce(
         (sum, b) =>
           sum +
