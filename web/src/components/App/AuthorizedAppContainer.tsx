@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import App from './App'
 import RenderErrorBoundary from './RenderErrorBoundary'
 import { useServices } from '@/services'
-import { MoveDTO, TransactionDTO } from '@/types'
+import { MoveDTO, PlanItemDTO, TransactionDTO } from '@/types'
 import { useTransactionsDomain, useSyncDomain, useSettingsDomain } from '@/hooks'
 import { AuthDomain } from '@/domain'
 import { deriveAccount } from '@/utils'
@@ -23,6 +23,7 @@ type SyncProps = {
   rejectReviewTransaction: (id: string) => Promise<void>
   saveMove: (move: MoveDTO) => Promise<void>
   deleteMove: (id: string) => Promise<void>
+  savePlanItems: (items: PlanItemDTO[], removedIds?: string[]) => Promise<void>
   onLogout: () => void
   onNotify: (text: string) => void
 }
@@ -49,6 +50,7 @@ function AppWithTransactions({
   rejectReviewTransaction,
   saveMove,
   deleteMove,
+  savePlanItems,
   onLogout,
   onNotify,
 }: {
@@ -129,6 +131,7 @@ function AppWithTransactions({
       transactions={transactions}
       onSaveMove={saveEnvelopeMove}
       onDeleteMove={deleteEnvelopeMove}
+      onSavePlanItems={savePlanItems}
       reviewTransactions={reviewTransactions}
       onApproveReview={approveReview}
       onRejectReview={rejectReview}
@@ -178,6 +181,7 @@ export default function AuthorizedAppContainer() {
     rejectReviewTransaction,
     saveMove,
     deleteMove,
+    savePlanItems,
     forceRefresh,
   } = useSyncDomain(backendService, dbService, instanceId, refreshSettings)
 
@@ -212,6 +216,7 @@ export default function AuthorizedAppContainer() {
         rejectReviewTransaction={rejectReviewTransaction}
         saveMove={saveMove}
         deleteMove={deleteMove}
+        savePlanItems={savePlanItems}
         onNotify={setLastNotificationText}
       />
     </RenderErrorBoundary>

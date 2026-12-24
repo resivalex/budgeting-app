@@ -7,6 +7,7 @@ import {
   currencyConfigsAtom,
   bucketsAtom,
   timeZonesAtom,
+  planListAtom,
 } from '@/state'
 import { SettingsDomain, BudgetsDomain } from '@/domain'
 import { DbService } from '@/services'
@@ -18,6 +19,7 @@ export function useSettingsDomain(dbService: DbService) {
   const setCurrencyConfigs = useSetAtom(currencyConfigsAtom)
   const setBuckets = useSetAtom(bucketsAtom)
   const setTimeZones = useSetAtom(timeZonesAtom)
+  const setPlanList = useSetAtom(planListAtom)
 
   const settingsDomain = useMemo(() => new SettingsDomain(dbService), [dbService])
 
@@ -30,6 +32,7 @@ export function useSettingsDomain(dbService: DbService) {
     setCurrencyConfigs(await budgetsDomain.loadCurrencyConfigs())
     setBuckets(await budgetsDomain.loadBuckets())
     setTimeZones(await budgetsDomain.loadTimeZones())
+    setPlanList(await settingsDomain.loadPlanList())
   }, [
     settingsDomain,
     budgetsDomain,
@@ -39,6 +42,7 @@ export function useSettingsDomain(dbService: DbService) {
     setCurrencyConfigs,
     setBuckets,
     setTimeZones,
+    setPlanList,
   ])
 
   return { refreshSettings }

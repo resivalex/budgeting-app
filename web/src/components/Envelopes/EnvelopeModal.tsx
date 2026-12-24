@@ -1,18 +1,21 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import dayjs from 'dayjs'
-import { MoveDTO, TransactionDTO } from '@/types'
+import { MoveDTO, PlanItemDTO, TransactionDTO } from '@/types'
 import {
   BudgetResult,
   DEFAULT_BUCKET_ID,
   EnvelopeMonth,
   EnvelopeOperation,
   isPlannable,
+  sortPlanItems,
+  toggleBought,
 } from '@/domain'
 import type { MonthCalendar } from '@/utils/month-calendar'
 import { convertCurrencyCodeToSymbol, formatFinancialAmount } from '@/utils'
 import TransactionTile from '../Transactions/Transaction/TransactionTile'
 import TransactionInfoModal from '../Transactions/TransactionInfoModal'
+import PlanItemRow from '../PlanList/PlanItemRow'
 
 type Section = 'operations' | 'plan' | 'about'
 
@@ -36,6 +39,8 @@ interface Props {
     reason: string,
   ) => Promise<void>
   onTransactionRemove: (id: string) => Promise<void>
+  items: PlanItemDTO[] // of this envelope and month
+  onItemsSave: (items: PlanItemDTO[]) => Promise<void>
 }
 
 const money = (amount: number, currency: string) =>
@@ -255,6 +260,8 @@ function Plan({
   calendar,
   month,
   onPlanChange,
+  items,
+  onItemsSave,
 }: Props & { envelope: EnvelopeMonth }) {
   const { plan } = e
   const currentMonth = calendar.currentMonth()
@@ -403,9 +410,15 @@ function Plan({
         </div>
       )}
 
-      {plan?.breakdown.trim() && (
-        <div className="mt-4" style={{ whiteSpace: 'pre-wrap' }}>
-          {plan.breakdown}
+      {items.length > 0 && (
+        <div className="mt-4">
+          {sortPlanItems(items).map((item) => (
+            <PlanItemRow
+              key={item._id}
+              item={item}
+              onToggle={() => void onItemsSave([toggleBought(item)])}
+            />
+          ))}
         </div>
       )}
     </>

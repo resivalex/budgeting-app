@@ -35,6 +35,13 @@ export interface BudgetResult {
   spentAmount: number
 }
 
+export interface PlanUpdate {
+  bucketId: string
+  currency: string
+  amount: number
+  topUp: boolean
+}
+
 class BudgetsDomain {
   private readonly dbService: DbService
 
@@ -60,12 +67,10 @@ class BudgetsDomain {
 
   // Before the month starts the plan is edited in place. Once it has started, every edit
   // is an adjustment with a reason, and the currency and the mode (topUp) stay.
-  async updateBudgetItem(
+  // Several budgets are one save.
+  async updatePlans(
     monthDate: string,
-    bucketId: string,
-    currency: string,
-    amount: number,
-    topUp: boolean,
+    plans: PlanUpdate[],
     reason: string,
     calendar: MonthCalendar,
   ): Promise<SpendingLimitsDTO> {
@@ -75,35 +80,37 @@ class BudgetsDomain {
     }
     const spendingLimits = await this.dbService.getSpendingLimits()
 
-    let limit = spendingLimits.limits.find((l) => l.bucketId === bucketId)
-    if (!limit) {
-      limit = { bucketId, categories: [], monthLimits: [] }
-      spendingLimits.limits.push(limit)
-    }
+    for (const { bucketId, currency, amount, topUp } of plans) {
+      let limit = spendingLimits.limits.find((l) => l.bucketId === bucketId)
+      if (!limit) {
+        limit = { bucketId, categories: [], monthLimits: [] }
+        spendingLimits.limits.push(limit)
+      }
 
-    const existingMonth = limit.monthLimits.find((ml) => ml.date === monthDate)
-    if (existingMonth && monthDate === currentMonth) {
-      const change = _.round(amount - existingMonth.amount, 2)
-      if (change === 0) return spendingLimits
-      if (!reason.trim()) throw new Error('An adjustment needs a reason')
-      existingMonth.adjustments = [
-        ...(existingMonth.adjustments ?? []),
-        { amount: change, comment: reason.trim() },
-      ]
-      existingMonth.amount = amount
-    } else if (existingMonth) {
-      existingMonth.currency = currency
-      existingMonth.amount = amount
-      if (topUp) existingMonth.topUp = true
-      else delete existingMonth.topUp
-    } else {
-      limit.monthLimits.push({
-        date: monthDate,
-        currency,
-        amount,
-        breakdown: '',
-        ...(topUp ? { topUp: true as const } : {}),
-      })
+      const existingMonth = limit.monthLimits.find((ml) => ml.date === monthDate)
+      if (existingMonth && monthDate === currentMonth) {
+        const change = _.round(amount - existingMonth.amount, 2)
+        if (change === 0) continue
+        if (!reason.trim()) throw new Error('An adjustment needs a reason')
+        existingMonth.adjustments = [
+          ...(existingMonth.adjustments ?? []),
+          { amount: change, comment: reason.trim() },
+        ]
+        existingMonth.amount = amount
+      } else if (existingMonth) {
+        existingMonth.currency = currency
+        existingMonth.amount = amount
+        if (topUp) existingMonth.topUp = true
+        else delete existingMonth.topUp
+      } else {
+        limit.monthLimits.push({
+          date: monthDate,
+          currency,
+          amount,
+          breakdown: '',
+          ...(topUp ? { topUp: true as const } : {}),
+        })
+      }
     }
 
     await this.dbService.saveSpendingLimits(spendingLimits)

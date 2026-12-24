@@ -1,0 +1,190 @@
+// Self-check of the plan list rules. Run in the web dev container:
+//
+//   docker exec budgeting_app__web__dev sh -c 'cd /app && npx esbuild scripts/plan-list.check.ts --bundle --platform=node --log-level=warning --outfile=/tmp/list-check.cjs && node /tmp/list-check.cjs'
+import { deepStrictEqual as equal } from 'assert'
+import {
+  buildPlanBudgets,
+  copyToMonth,
+  decide,
+  getRepeating,
+  getUndecided,
+  isPlanOutdated,
+  nextAuthor,
+  sortPlanItems,
+  toggleBought,
+} from '@/domain/PlanList'
+import BudgetsDomain from '@/domain/BudgetsDomain'
+
+const [nov, dec, jan] = ['2026-11-01', '2026-12-01', '2027-01-01']
+const item = (key: string, month: string, extra = {}): any => ({
+  _id: `plan:${month || 'later'}:${key}`,
+  kind: 'plan_item',
+  month,
+  bucket: 'a',
+  person: '',
+  name: key,
+  amount: '100.00',
+  currency: 'EUR',
+  author: 'Author 1',
+  comment: '',
+  ...extra,
+})
+const ids = (items: any[]) => items.map((i) => i._id)
+
+// decisions
+const skipped = item('skipped', nov)
+const rent = item('rent', dec, { repeats: true, bought: true })
+const coat = item('coat', dec)
+const items = [skipped, rent, coat, item('done', dec, { bought: true }), item('wish', '')]
+equal(ids(getUndecided(items, jan)), [skipped._id, coat._id])
+equal(getUndecided([item('x', jan)], jan), [])
+equal(ids(getRepeating(items, jan)), [rent._id])
+const [kept, old] = decide(coat, 'kept', jan)
+equal(kept, { ...coat, _id: 'plan:2027-01-01:coat', month: jan })
+equal(old, { ...coat, next: 'kept' })
+equal(decide(coat, 'later', jan)[0], { ...coat, _id: 'plan:later:coat', month: '' })
+equal(decide(coat, 'dropped', jan), [{ ...coat, next: 'dropped' }])
+// both the copy and the decision are saved; the month can't be started twice, and two phones make one record
+const save = (all: any[], changed: any[]) => [
+  ...new Map([...all, ...changed].map((i) => [i._id, i])).values(),
+]
+const start = getRepeating(items, jan).flatMap((i) => decide(i, 'kept', jan))
+const once = save(items, start)
+equal(getRepeating(once, jan), [])
+equal(ids(save(once, start)), ids(once))
+equal(
+  once.find((i) => i.month === jan),
+  { ...item('rent', jan), repeats: true },
+)
+equal(copyToMonth(toggleBought(coat), dec), coat)
+equal(toggleBought(toggleBought(coat)), coat)
+equal(
+  sortPlanItems(['Week 14-20', 'Week 7-13', 'Week 1-6'].map((n) => item(n, dec))).map(
+    (i) => i.name,
+  ),
+  ['Week 1-6', 'Week 7-13', 'Week 14-20'],
+)
+
+// authors
+equal(nextAuthor(['Author 1', 'Author 2'], 'Author 1'), 'Author 2')
+equal(nextAuthor(['Author 1', 'Author 2'], 'Author 2'), 'Author 1')
+equal(nextAuthor(['Author 1', 'Author 2'], ''), 'Author 1')
+equal(nextAuthor([], 'Author 1'), 'Author 1')
+
+// sums
+const rates: any = {
+  monthCurrencyConfigs: [
+    {
+      date: dec,
+      config: { mainCurrency: 'EUR', conversionRates: [{ currency: 'USD', rate: 2 }] },
+    },
+  ],
+}
+const envelope = (id: string, extra = {}): any => ({
+  id,
+  name: id,
+  currency: 'EUR',
+  accounts: [],
+  isTopUp: false,
+  plan: null,
+  available: 70,
+  ...extra,
+})
+const limits: any = {
+  limits: [
+    { bucketId: 'empty', monthLimits: [{ date: dec, currency: 'USD', amount: 40 }] },
+    { bucketId: 'jar', monthLimits: [{ date: dec, currency: 'EUR', amount: 20, topUp: true }] },
+  ],
+}
+const list = [
+  item('one', jan),
+  item('two', jan, { currency: 'USD', amount: '10.70', bought: true }),
+  item('other month', dec),
+  item('three', jan, { bucket: 'jar' }),
+  item('four', jan, { bucket: 'jar', bought: true }),
+  item('five', jan, { bucket: 'unknown rate', currency: 'XXX' }),
+]
+const budgets = buildPlanBudgets(
+  list,
+  [
+    envelope('default'),
+    envelope('a'),
+    envelope('empty'),
+    envelope('jar', { isTopUp: true }),
+    envelope('unknown rate'),
+    envelope('unused'),
+    envelope('bound', { accounts: ['x'] }),
+  ],
+  limits,
+  rates,
+  jan,
+)
+equal(
+  budgets.map((b) => [b.envelope.id, b.currency, b.listed, b.target]),
+  [
+    ['a', 'EUR', 105, 105], // a bought item is still a part of the plan
+    ['empty', 'USD', 0, 0], // had a plan last month
+    ['jar', 'EUR', 100, 20], // what is left to buy; the added sum is the previous one
+    ['unknown rate', 'EUR', null, null],
+    ['unused', 'EUR', 0, null],
+  ],
+)
+const planned = (plan: number | null, isTopUp = false): any => ({ plan, envelope: { isTopUp } })
+equal(isPlanOutdated(planned(null), 0), true)
+equal(isPlanOutdated(planned(104.7), 105), false)
+equal(isPlanOutdated(planned(100), 105), true)
+equal(isPlanOutdated(planned(20.09, true), 20), true)
+equal(isPlanOutdated(planned(20), null), false)
+
+// writing: several budgets are one save; a started month needs a reason and keeps currency and mode
+async function checkWriting() {
+  let stored: any = {
+    commonBucketIds: [],
+    limits: [
+      {
+        bucketId: 'a',
+        categories: [],
+        monthLimits: [{ date: dec, currency: 'EUR', amount: 50, breakdown: '' }],
+      },
+    ],
+  }
+  let saves = 0
+  const domain = new BudgetsDomain({
+    getSpendingLimits: async () => structuredClone(stored),
+    saveSpendingLimits: async (v: any) => {
+      saves++
+      stored = v
+    },
+  } as any)
+  const calendar: any = { currentMonth: () => dec }
+  const update = (bucketId: string, amount: number, topUp = false) => ({
+    bucketId,
+    currency: 'USD',
+    amount,
+    topUp,
+  })
+  await domain.updatePlans(jan, [update('a', 10), update('jar', 20, true)], '', calendar)
+  equal(saves, 1)
+  const of = (id: string, month: string) =>
+    stored.limits.find((l: any) => l.bucketId === id).monthLimits.find((m: any) => m.date === month)
+  equal(of('a', jan), { date: jan, currency: 'USD', amount: 10, breakdown: '' })
+  equal(of('jar', jan), { date: jan, currency: 'USD', amount: 20, breakdown: '', topUp: true })
+  const fails = async (month: string) =>
+    domain.updatePlans(month, [update('a', 60, true)], ' ', calendar).then(
+      () => false,
+      () => true,
+    )
+  equal(await fails(dec), true)
+  equal(await fails(nov), true)
+  equal(saves, 1)
+  await domain.updatePlans(dec, [update('a', 60, true)], 'reason', calendar)
+  equal(of('a', dec), {
+    date: dec,
+    currency: 'EUR',
+    amount: 60,
+    breakdown: '',
+    adjustments: [{ amount: 10, comment: 'reason' }],
+  })
+  console.log('OK')
+}
+void checkWriting()

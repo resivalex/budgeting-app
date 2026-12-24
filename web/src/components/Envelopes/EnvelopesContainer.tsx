@@ -1,6 +1,12 @@
 import { useAtom, useAtomValue } from 'jotai'
-import { bucketsAtom, monthCalendarAtom, movesAtom, transactionsAggregationsAtom } from '@/state'
-import { BucketDTO, MoveDTO } from '@/types'
+import {
+  bucketsAtom,
+  monthCalendarAtom,
+  movesAtom,
+  planItemsAtom,
+  transactionsAggregationsAtom,
+} from '@/state'
+import { BucketDTO, MoveDTO, PlanItemDTO } from '@/types'
 import { useServices } from '@/services'
 import { useBudgetsDomain } from '@/hooks'
 import Envelopes from './Envelopes'
@@ -9,10 +15,17 @@ interface Props {
   onSave: (move: MoveDTO) => Promise<void>
   onDelete: (id: string) => Promise<void>
   onTransactionRemove: (id: string) => Promise<void>
+  onItemsSave: (items: PlanItemDTO[]) => Promise<void>
 }
 
-export default function EnvelopesContainer({ onSave, onDelete, onTransactionRemove }: Props) {
+export default function EnvelopesContainer({
+  onSave,
+  onDelete,
+  onTransactionRemove,
+  onItemsSave,
+}: Props) {
   const moves = useAtomValue(movesAtom)
+  const planItems = useAtomValue(planItemsAtom)
   const [buckets, setBuckets] = useAtom(bucketsAtom)
   const { dbService } = useServices()
   const currencies = useAtomValue(transactionsAggregationsAtom).currencies
@@ -52,6 +65,7 @@ export default function EnvelopesContainer({ onSave, onDelete, onTransactionRemo
       budgets={budgets}
       spending={spending}
       moves={moves}
+      planItems={planItems}
       buckets={buckets.buckets}
       currencies={currencies}
       mainCurrency={mainCurrency}
@@ -66,6 +80,7 @@ export default function EnvelopesContainer({ onSave, onDelete, onTransactionRemo
       onCurrencyChange={changeCurrency}
       onPlanChange={updateBudgetItem}
       onTransactionRemove={onTransactionRemove}
+      onItemsSave={onItemsSave}
     />
   )
 }

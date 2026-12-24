@@ -6,6 +6,8 @@ import {
   CurrencyConfigsDTO,
   BucketsDTO,
   MoveDTO,
+  PlanItemDTO,
+  PlanListDTO,
   TimeZonesDTO,
 } from '@/types'
 import PouchDB from 'pouchdb'
@@ -71,6 +73,16 @@ export default class DbService {
   async saveMove(move: MoveDTO) {
     const existing = await this.localDB.get(move._id).catch(() => null)
     await this.localDB.put({ ...move, kind: 'move', _rev: existing?._rev })
+  }
+
+  // The plan list: `plan:<month>:<uuid>`, not counted anywhere until its sums are written to the plan.
+  async readPlanItems(): Promise<PlanItemDTO[]> {
+    return this.readByPrefix('plan:')
+  }
+
+  async savePlanItem(item: PlanItemDTO) {
+    const existing = await this.localDB.get(item._id).catch(() => null)
+    await this.localDB.put({ ...item, _rev: existing?._rev })
   }
 
   async readAllTransactions(): Promise<TransactionDTO[]> {
@@ -170,6 +182,18 @@ export default class DbService {
       }
     } catch {
       return { periods: [] }
+    }
+  }
+
+  async getPlanList(): Promise<PlanListDTO> {
+    try {
+      const { authors, people } = (await this.localDB.get('cfg:plan_list')).value
+      return {
+        authors: [...authors].sort((a: string, b: string) => a.localeCompare(b)),
+        people,
+      }
+    } catch {
+      return { authors: [], people: [] }
     }
   }
 

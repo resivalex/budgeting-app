@@ -1,7 +1,7 @@
 // Values the app shows on «Счета», «Бюджеты» and «Конверты», computed by the app's own code from a /backup dump.
 // Same output as .claude/skills/budget-ops/app_values.py. Run from the repo root in the web dev container:
 //
-//   docker exec -i budgeting_app__web__dev sh -c 'cd /app && npx esbuild scripts/app-values.ts --bundle --platform=node --log-level=warning --outfile=/tmp/app-values.cjs && TZ=Europe/Belgrade node /tmp/app-values.cjs' < data/baseline-2026-12-11/dump.json > values.json
+//   docker exec -i budgeting_app__web__dev sh -c 'cd /app && npx esbuild scripts/app-values.ts --bundle --platform=node --log-level=warning --outfile=/tmp/app-values.cjs && node /tmp/app-values.cjs' < data/baseline-2026-12-11/dump.json > values.json
 import { readFileSync } from 'fs'
 import BudgetsDomain from '@/domain/BudgetsDomain'
 import { buildEnvelopeMonth, includeLeftovers } from '@/domain/EnvelopesDomain'

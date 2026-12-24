@@ -11,6 +11,7 @@ Main application shell providing authentication, navigation, data synchronizatio
 | `/`                            | Home dashboard         |
 | `/transactions`                | Transaction list       |
 | `/envelopes`                   | Plans and envelopes    |
+| `/list`                        | Plan list              |
 | `/budgets`                     | Redirects to envelopes |
 | `/add`                         | Add transaction form   |
 | `/transactions/:transactionId` | Edit transaction form  |

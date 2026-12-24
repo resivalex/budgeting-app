@@ -2,7 +2,7 @@ import { type ReactNode, useEffect, useRef, useState } from 'react'
 import dayjs from 'dayjs'
 import Select from 'react-select'
 import { v4 as uuidv4 } from 'uuid'
-import { BucketDTO, MoveDTO } from '@/types'
+import { BucketDTO, MoveDTO, PlanItemDTO } from '@/types'
 import { BudgetResult, DEFAULT_BUCKET_ID, EnvelopeMonth, MonthSpending } from '@/domain'
 import type { CurrencyWeight } from '@/hooks/useBudgetsDomain'
 import type { MonthCalendar } from '@/utils/month-calendar'
@@ -15,6 +15,7 @@ interface Props {
   budgets: BudgetResult[] // ОБЩИЙ first, Другое last
   spending: MonthSpending | null // null: no rates for the month yet
   moves: MoveDTO[]
+  planItems: PlanItemDTO[]
   buckets: BucketDTO[]
   currencies: string[]
   mainCurrency: string // the default currency of a new move
@@ -35,6 +36,7 @@ interface Props {
     reason: string,
   ) => Promise<void>
   onTransactionRemove: (id: string) => Promise<void>
+  onItemsSave: (items: PlanItemDTO[]) => Promise<void>
 }
 
 const money = (amount: number, currency: string, decimals = 0) =>
@@ -51,6 +53,7 @@ export default function Envelopes({
   budgets,
   spending,
   moves,
+  planItems,
   buckets,
   currencies,
   mainCurrency,
@@ -65,6 +68,7 @@ export default function Envelopes({
   onCurrencyChange,
   onPlanChange,
   onTransactionRemove,
+  onItemsSave,
 }: Props) {
   const [editing, setEditing] = useState<MoveDTO | null>(null)
   const [openId, setOpenId] = useState('')
@@ -319,6 +323,8 @@ export default function Envelopes({
           onCurrencyChange={onCurrencyChange}
           onPlanChange={onPlanChange}
           onTransactionRemove={onTransactionRemove}
+          items={planItems.filter((i) => i.bucket === openId && i.month === month)}
+          onItemsSave={onItemsSave}
         />
       )}
     </>

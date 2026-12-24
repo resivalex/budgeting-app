@@ -1,4 +1,4 @@
-import { CategoryExpansionsDTO, AccountPropertiesDTO } from '@/types'
+import { CategoryExpansionsDTO, AccountPropertiesDTO, PlanListDTO } from '@/types'
 import { DbService } from '@/services'
 
 class SettingsDomain {
@@ -14,6 +14,10 @@ class SettingsDomain {
 
   async loadAccountProperties(): Promise<AccountPropertiesDTO> {
     return this.dbService.getAccountProperties()
+  }
+
+  async loadPlanList(): Promise<PlanListDTO> {
+    return this.dbService.getPlanList()
   }
 }
 

@@ -1,4 +1,4 @@
-import { MoveDTO, TransactionDTO } from '@/types'
+import { MoveDTO, PlanItemDTO, TransactionDTO } from '@/types'
 import { BackendService, DbService, StorageService } from '@/services'
 
 export interface SyncCallbacks {
@@ -6,6 +6,7 @@ export interface SyncCallbacks {
   onTransactionsLoaded: (transactions: TransactionDTO[]) => void
   onReviewTransactionsLoaded: (transactions: TransactionDTO[]) => void
   onMovesLoaded: (moves: MoveDTO[]) => void
+  onPlanItemsLoaded: (items: PlanItemDTO[]) => void
   onLoadingChange: (isLoading: boolean) => void
   // Settings live in the same db, so whatever a pull brings may include them.
   onSettingsReload: () => Promise<void>
@@ -38,6 +39,7 @@ class SyncDomain {
     this.callbacks.onTransactionsLoaded(transactions)
     this.callbacks.onReviewTransactionsLoaded(await this.dbService.readReviewTransactions())
     this.callbacks.onMovesLoaded(await this.dbService.readMoves())
+    this.callbacks.onPlanItemsLoaded(await this.dbService.readPlanItems())
   }
 
   async saveMove(move: MoveDTO): Promise<void> {
@@ -49,6 +51,13 @@ class SyncDomain {
   async deleteMove(id: string): Promise<void> {
     await this.dbService.removeTransaction(id)
     this.callbacks.onMovesLoaded(await this.dbService.readMoves())
+    void this.pushToRemote()
+  }
+
+  async savePlanItems(items: PlanItemDTO[], removedIds: string[]): Promise<void> {
+    for (const item of items) await this.dbService.savePlanItem(item)
+    for (const id of removedIds) await this.dbService.removeTransaction(id)
+    this.callbacks.onPlanItemsLoaded(await this.dbService.readPlanItems())
     void this.pushToRemote()
   }
 

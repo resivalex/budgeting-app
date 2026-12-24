@@ -1,9 +1,15 @@
 import { useEffect, useCallback, useMemo, useRef, useState } from 'react'
 import { useAtom } from 'jotai'
-import { syncStatusAtom, transactionsAtom, reviewTransactionsAtom, movesAtom } from '@/state'
+import {
+  syncStatusAtom,
+  transactionsAtom,
+  reviewTransactionsAtom,
+  movesAtom,
+  planItemsAtom,
+} from '@/state'
 import { SyncDomain } from '@/domain'
 import { BackendService, DbService, StorageService } from '@/services'
-import { MoveDTO, TransactionDTO } from '@/types'
+import { MoveDTO, PlanItemDTO, TransactionDTO } from '@/types'
 
 const IMMEDIATE_FIRST_PULL = 0
 const RETRY_PUSH_DELAY = 3000
@@ -19,6 +25,7 @@ export function useSyncDomain(
   const [, setTransactions] = useAtom(transactionsAtom)
   const [, setReviewTransactions] = useAtom(reviewTransactionsAtom)
   const [, setMoves] = useAtom(movesAtom)
+  const [, setPlanItems] = useAtom(planItemsAtom)
   const [loadingCount, setLoadingCount] = useState(0)
   const isLoading = loadingCount > 0
 
@@ -58,6 +65,7 @@ export function useSyncDomain(
         onTransactionsLoaded,
         onReviewTransactionsLoaded,
         onMovesLoaded,
+        onPlanItemsLoaded: setPlanItems,
         onLoadingChange,
         onSettingsReload,
       }),
@@ -69,6 +77,7 @@ export function useSyncDomain(
       onTransactionsLoaded,
       onReviewTransactionsLoaded,
       onMovesLoaded,
+      setPlanItems,
       onLoadingChange,
       onSettingsReload,
     ],
@@ -150,6 +159,12 @@ export function useSyncDomain(
   const saveMove = useCallback((move: MoveDTO) => syncDomain.saveMove(move), [syncDomain])
   const deleteMove = useCallback((id: string) => syncDomain.deleteMove(id), [syncDomain])
 
+  const savePlanItems = useCallback(
+    (items: PlanItemDTO[], removedIds: string[] = []) =>
+      syncDomain.savePlanItems(items, removedIds),
+    [syncDomain],
+  )
+
   const forceRefresh = useCallback(async () => {
     await syncDomain.forceRefresh()
   }, [syncDomain])
@@ -164,6 +179,7 @@ export function useSyncDomain(
     rejectReviewTransaction,
     saveMove,
     deleteMove,
+    savePlanItems,
     forceRefresh,
   }
 }

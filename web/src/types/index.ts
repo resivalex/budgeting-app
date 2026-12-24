@@ -1,5 +1,6 @@
 import { TransactionDTO, ReallocationDTO } from './TransactionDTO'
 import { MoveDTO } from './MoveDTO'
+import { PlanItemDTO, PlanListDTO } from './PlanItemDTO'
 import { AccountDetailsDTO } from './AccountDetailsDTO'
 import { SpendingLimitsDTO, MonthSpendingLimit, PlanAdjustmentDTO } from './SpendingLimitsDTO'
 import { TimeZonesDTO } from './TimeZonesDTO'
@@ -15,6 +16,8 @@ export type {
   TransactionDTO,
   ReallocationDTO,
   MoveDTO,
+  PlanItemDTO,
+  PlanListDTO,
   AccountDetailsDTO,
   SpendingLimitsDTO,
   MonthSpendingLimit,

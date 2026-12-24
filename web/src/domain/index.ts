@@ -3,7 +3,7 @@ export { default as SyncDomain } from './SyncDomain'
 export type { SyncCallbacks } from './SyncDomain'
 export { default as SettingsDomain } from './SettingsDomain'
 export { default as BudgetsDomain } from './BudgetsDomain'
-export type { BudgetResult } from './BudgetsDomain'
+export type { BudgetResult, PlanUpdate } from './BudgetsDomain'
 export { default as CurrencyRatesDomain } from './CurrencyRatesDomain'
 export type { LatestRate } from './CurrencyRatesDomain'
 export { default as TransactionFormDomain } from './TransactionFormDomain'
@@ -13,4 +13,16 @@ export { buildEnvelopeMonth, includeLeftovers, isPlannable } from './EnvelopesDo
 export type { EnvelopeMonth, EnvelopeOperation } from './EnvelopesDomain'
 export { getMonthSpending } from './MonthSpending'
 export type { MonthSpending } from './MonthSpending'
+export {
+  buildPlanBudgets,
+  copyToMonth,
+  decide,
+  getRepeating,
+  getUndecided,
+  isPlanOutdated,
+  nextAuthor,
+  sortPlanItems,
+  toggleBought,
+} from './PlanList'
+export type { PlanBudget } from './PlanList'
 export { DEFAULT_BUCKET_ID } from './BucketPostings'

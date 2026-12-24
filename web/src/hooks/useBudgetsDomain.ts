@@ -18,6 +18,7 @@ import {
   getMonthSpending,
   includeLeftovers,
   MonthSpending,
+  PlanUpdate,
 } from '@/domain'
 import { DbService } from '@/services'
 
@@ -42,6 +43,7 @@ interface UseBudgetsDomainReturn {
     topUp: boolean,
     reason: string,
   ) => Promise<void>
+  updatePlans: (plans: PlanUpdate[], reason: string) => Promise<void>
 }
 
 export function useBudgetsDomain(dbService: DbService): UseBudgetsDomainReturn {
@@ -142,20 +144,17 @@ export function useBudgetsDomain(dbService: DbService): UseBudgetsDomainReturn {
       .sort((a, b) => b.weight - a.weight)
   }, [currencyConfigs, selectedMonth])
 
-  const updateBudgetItem = useCallback(
-    async (bucketId: string, currency: string, amount: number, topUp: boolean, reason: string) => {
-      const updated = await budgetsDomain.updateBudgetItem(
-        selectedMonth,
-        bucketId,
-        currency,
-        amount,
-        topUp,
-        reason,
-        calendar,
-      )
-      setSpendingLimits(updated)
+  const updatePlans = useCallback(
+    async (plans: PlanUpdate[], reason: string) => {
+      setSpendingLimits(await budgetsDomain.updatePlans(selectedMonth, plans, reason, calendar))
     },
     [budgetsDomain, selectedMonth, setSpendingLimits, calendar],
+  )
+
+  const updateBudgetItem = useCallback(
+    (bucketId: string, currency: string, amount: number, topUp: boolean, reason: string) =>
+      updatePlans([{ bucketId, currency, amount, topUp }], reason),
+    [updatePlans],
   )
 
   return {
@@ -168,5 +167,6 @@ export function useBudgetsDomain(dbService: DbService): UseBudgetsDomainReturn {
     currencyWeights,
     setSelectedMonth,
     updateBudgetItem,
+    updatePlans,
   }
 }
