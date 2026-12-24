@@ -9,11 +9,16 @@ The one place for planning: how much an envelope should have this month, how muc
 - **Plan** has one of two modes, chosen per envelope and month; a new plan takes the mode of the envelope's previous one:
   - «Всего на месяц»: how much must be in the envelope for the month, leftover included. The month starts from a clean slate.
   - «Добавить к остатку»: a sum on top of whatever is left, overspend included. A piggy bank; a negative sum returns money to the wallet.
-- **Allocated** («Распределено на …»): the whole plan of clean-slate envelopes plus only the added sums of piggy banks. Everything else (the bar, «потрачено … из …», «ОБЩИЙ») counts the leftover too.
+- **Allocated** («Распределено на …»): the whole plan of clean-slate envelopes plus only the added sums of piggy banks. Everything else (the bar, «потрачено … из …») counts the leftover too.
 - **To transfer** = plan − balance at the month start − already transferred by plan this month. For «Добавить к остатку» the balance at the month start is left out. Negative: the excess goes back to the wallet. Ordinary moves and spending don't change it.
 - **Available** = month start + income + transfers and moves − spending. Only records move money; a plan by itself changes nothing. The card shows it in the plan's currency.
 - **Wallet** = money on the accounts no envelope is bound to, minus the other envelopes, at the rates of the month on the screen. It always matches the accounts; what the change of rates did is the line «Курсовая разница».
 - **Spent**: see [Domain PRD](../../domain/PRD.md). The card shows it in the plan's currency.
+- **Where the spending came from** («Потрачено за …»), one month only, nothing is compared with other months:
+  - «Из плана»: spending of clean-slate budgets within their plans. Something not bought earlier and added to this month's plan is ordinary planned spending.
+  - «Из кубышек»: spending of piggy banks and of envelopes outside the common ones, while they have money (ordinary moves included). Not a part of the plan.
+  - «Сверх плана»: overspending of each budget on its own, so what one budget saves never hides it. Includes an overspent piggy bank and spending of a budget with no plan.
+  - Envelopes bound to accounts are left out: they are money, not a month's spending.
 - **Plan changes**: free before the month starts. From the 1st every edit is an adjustment with a required reason, in the same currency and mode; the original amount stays visible. Past months are read-only.
 - **Moves belong to a month, not to a moment**: a move acts from the start of the month open on the screen and has no date. Adjustments have no date either, only their order.
 - **No plan**: the wallet (it fills the others) and envelopes bound to accounts (they equal their accounts).
@@ -22,9 +27,10 @@ The one place for planning: how much an envelope should have this month, how muc
 ## Screen
 
 - Month picker: months with plans, the current and the next one; opens on the current month.
-- «Распределено на …» under the picker, for every month with plans.
+- «Потрачено за …» on top: the three sources, what is left of the plan and of the piggy banks, and who overspent. Opens the list of operations of the common budgets («ОБЩИЙ»).
+- «Распределено на …» under it, for every month with plans.
 - Envelopes to transfer: the button «Перевести»/«Вернуть» on the card itself, and at the top their number, what the wallet will keep and «Перевести всё». The next month shows the same as a forecast without buttons; past months have none.
-- Cards: wallet, «ОБЩИЙ», common envelopes, the others, «Другое» when it has spending. The bar shows spending against the plan with a mark of how much of the month has passed. When money was moved this month, a line shows the leftover of the previous month and the transferred amount; for the wallet, the total moved to envelopes.
+- Cards: wallet, then the groups «Сверх плана», «В пределах плана», «Кубышки» and «Без плана» (common envelopes first in each), then «Другое» when it has spending. The bar shows spending against the plan with a mark of how much of the month has passed: blue for the plan, purple for piggy banks, orange for overspending. When money was moved this month, a line shows the leftover of the previous month and the transferred amount; for the wallet, the total moved to envelopes.
 - There is no separate list of moves: they are in the windows, titled by the other side («Из Кошелька»), in the wallet's window in the order of cards.
 - A card opens a window with «Операции» (one feed of purchases, income and transfers by day; moves last, under «Начало месяца»), «План» (the mode, original amount, adjustments in order, breakdown) and «О конверте» (currency or accounts, categories).
 - A purchase of this budget paid from another envelope is dimmed: it counts as spent in the budget and leaves the balance alone.

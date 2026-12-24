@@ -15,7 +15,9 @@ import {
   BudgetResult,
   buildEnvelopeMonth,
   EnvelopeMonth,
+  getMonthSpending,
   includeLeftovers,
+  MonthSpending,
 } from '@/domain'
 import { DbService } from '@/services'
 
@@ -27,6 +29,7 @@ export interface CurrencyWeight {
 interface UseBudgetsDomainReturn {
   envelopes: EnvelopeMonth[]
   budgets: BudgetResult[]
+  spending: MonthSpending | null
   availableMonths: string[]
   selectedMonth: string
   expectationRatio: number | null
@@ -108,6 +111,11 @@ export function useBudgetsDomain(dbService: DbService): UseBudgetsDomainReturn {
     calendar,
   ])
 
+  const spending = useMemo(
+    () => getMonthSpending(budgets, envelopes, currencyConfigs, selectedMonth),
+    [budgets, envelopes, currencyConfigs, selectedMonth],
+  )
+
   const expectationRatio = useMemo(
     () => budgetsDomain.calculateExpectationRatio(selectedMonth, calendar),
     [budgetsDomain, selectedMonth, calendar],
@@ -153,6 +161,7 @@ export function useBudgetsDomain(dbService: DbService): UseBudgetsDomainReturn {
   return {
     envelopes,
     budgets,
+    spending,
     availableMonths,
     selectedMonth,
     expectationRatio,

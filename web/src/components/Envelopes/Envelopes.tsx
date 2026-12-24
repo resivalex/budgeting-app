@@ -3,16 +3,17 @@ import dayjs from 'dayjs'
 import Select from 'react-select'
 import { v4 as uuidv4 } from 'uuid'
 import { BucketDTO, MoveDTO } from '@/types'
-import { BudgetResult, DEFAULT_BUCKET_ID, EnvelopeMonth } from '@/domain'
+import { BudgetResult, DEFAULT_BUCKET_ID, EnvelopeMonth, MonthSpending } from '@/domain'
 import type { CurrencyWeight } from '@/hooks/useBudgetsDomain'
 import type { MonthCalendar } from '@/utils/month-calendar'
 import { convertCurrencyCodeToSymbol, formatFinancialAmount } from '@/utils'
-import BudgetProgressBar from './BudgetProgressBar'
+import BudgetProgressBar, { JAR_COLOR, OVER_COLOR, PLAN_COLOR } from './BudgetProgressBar'
 import EnvelopeModal from './EnvelopeModal'
 
 interface Props {
   envelopes: EnvelopeMonth[]
   budgets: BudgetResult[] // ОБЩИЙ first, Другое last
+  spending: MonthSpending | null // null: no rates for the month yet
   moves: MoveDTO[]
   buckets: BucketDTO[]
   currencies: string[]
@@ -41,13 +42,14 @@ const money = (amount: number, currency: string, decimals = 0) =>
 
 const needsTransfer = (e: EnvelopeMonth) => e.toTransfer !== null && Math.abs(e.toTransfer) >= 0.005
 
-// ids of the two summary cards; bucket ids are slugs
+// ids of the two cards that are not envelopes; bucket ids are slugs
 const TOTAL = ':total'
 const REST = ':rest'
 
 export default function Envelopes({
   envelopes,
   budgets,
+  spending,
   moves,
   buckets,
   currencies,
@@ -78,6 +80,10 @@ export default function Envelopes({
   const pending = month >= currentMonth ? others.filter(needsTransfer) : []
   const isForecast = month > currentMonth
   const planned = others.filter((e) => e.allocated !== null)
+  // common envelopes first within a group
+  const cards = [...others.filter((e) => e.isCommon), ...others.filter((e) => !e.isCommon)]
+  const inGroup = (group: string) =>
+    cards.filter((e) => (spending?.envelopes.get(e.id)?.group ?? 'none') === group)
 
   const monthOptions = availableMonths
     .map((m) => ({ value: m, label: dayjs(m).format('MMMM YYYY') }))
@@ -123,6 +129,7 @@ export default function Envelopes({
     const budget = e.plan ? budgetOf.get(e.id) : undefined
     // the money is shown in the plan's currency when there is a plan
     const [rate, currency] = budget && e.planRate ? [e.planRate, budget.currency] : [1, e.currency]
+    const own = spending?.envelopes.get(e.id)
     return (
       <Card
         key={e.id}
@@ -130,8 +137,10 @@ export default function Envelopes({
         color={e.color}
         left={e.available / rate}
         leftCurrency={currency}
-        plan={budget?.amount ?? null}
+        plan={budget ? (own?.total ?? budget.amount) : null}
         spent={budget?.spentAmount ?? e.spent}
+        isJar={own?.isJar}
+        isUnplanned={!budget && own?.group === 'over'}
         currency={budget?.currency ?? e.currency}
         movement={movement(e, rate, currency)}
         expectationRatio={expectationRatio}
@@ -148,19 +157,17 @@ export default function Envelopes({
     )
   }
 
-  function renderBudget(id: string, budget: BudgetResult) {
+  function renderGroup(title: string, group: string, amount: string | null = null) {
+    const selected = inGroup(group)
+    if (selected.length === 0) return null
     return (
-      <Card
-        name={budget.name}
-        color={budget.color}
-        left={id === REST ? null : budget.amount - budget.spentAmount}
-        leftCurrency={budget.currency}
-        plan={id === REST ? null : budget.amount}
-        spent={budget.spentAmount}
-        currency={budget.currency}
-        expectationRatio={expectationRatio}
-        onClick={() => setOpenId(id)}
-      />
+      <div className="mt-5">
+        <div className="px-2 is-flex is-justify-content-space-between has-text-grey">
+          <span>{title}</span>
+          <span>{amount}</span>
+        </div>
+        {selected.map(renderEnvelope)}
+      </div>
     )
   }
 
@@ -189,6 +196,9 @@ export default function Envelopes({
         />
       </div>
       <div className="box py-0 px-2" style={{ flex: 1, overflow: 'scroll' }}>
+        {spending && (
+          <SpendingSummary spending={spending} month={month} onClick={() => setOpenId(TOTAL)} />
+        )}
         {planned.length > 0 && wallet && (
           <div className="pt-2 px-2 is-flex is-justify-content-space-between">
             <span>Распределено на {dayjs(month).format('MMMM')}</span>
@@ -254,11 +264,36 @@ export default function Envelopes({
         )}
 
         {wallet && renderEnvelope(wallet)}
-        {total && <div className="mt-5">{renderBudget(TOTAL, total)}</div>}
-        {others.filter((e) => e.isCommon).map(renderEnvelope)}
-        <div className="mt-5">{others.filter((e) => !e.isCommon).map(renderEnvelope)}</div>
+        {spending && (
+          <>
+            {renderGroup('Сверх плана', 'over', money(spending.over, spending.currency))}
+            {renderGroup(
+              'В пределах плана',
+              'plan',
+              `осталось ${money(spending.planTotal - spending.fromPlan, spending.currency)}`,
+            )}
+            {renderGroup(
+              'Кубышки',
+              'jar',
+              `осталось ${money(spending.jarsTotal - spending.fromJars, spending.currency)}`,
+            )}
+          </>
+        )}
+        {renderGroup('Без плана', 'none')}
         {rest && rest.transactions.length > 0 && (
-          <div className="mt-5">{renderBudget(REST, rest)}</div>
+          <div className="mt-5">
+            <Card
+              name={rest.name}
+              color={rest.color}
+              left={null}
+              leftCurrency={rest.currency}
+              plan={null}
+              spent={rest.spentAmount}
+              currency={rest.currency}
+              expectationRatio={expectationRatio}
+              onClick={() => setOpenId(REST)}
+            />
+          </div>
         )}
 
         {currencyWeights.length > 0 && (
@@ -297,6 +332,87 @@ export default function Envelopes({
   )
 }
 
+// How much of the month's spending came from the plan, from the jars and from nowhere.
+function SpendingSummary({
+  spending: s,
+  month,
+  onClick,
+}: {
+  spending: MonthSpending
+  month: string
+  onClick: () => void
+}) {
+  const sum = (amount: number) => money(amount, s.currency)
+  const parts = [
+    {
+      name: 'Из плана',
+      color: PLAN_COLOR,
+      amount: s.fromPlan,
+      note: `осталось ${sum(s.planTotal - s.fromPlan)} из ${sum(s.planTotal)}`,
+    },
+    {
+      name: 'Из кубышек',
+      color: JAR_COLOR,
+      amount: s.fromJars,
+      note: `осталось ${sum(s.jarsTotal - s.fromJars)}`,
+    },
+    {
+      name: 'Сверх плана',
+      color: OVER_COLOR,
+      amount: s.over,
+      note: s.overItems.map((i) => `${i.name} ${sum(i.amount)}`).join(', '),
+    },
+  ]
+  // the free part of the bar is what is left of the plan
+  const spentOnBar = parts.reduce((all, p) => all + Math.max(p.amount, 0), 0)
+  const whole = spentOnBar + s.planTotal - Math.max(s.fromPlan, 0)
+  return (
+    <div className="box my-2 py-2 px-3 is-clickable" onClick={onClick}>
+      <div className="is-flex is-justify-content-space-between is-align-items-baseline">
+        <span>Потрачено за {dayjs(month).format('MMMM')}</span>
+        <span className="is-size-5 has-text-weight-semibold">{sum(s.spent)}</span>
+      </div>
+      <div
+        className="is-flex my-2"
+        style={{ height: 8, borderRadius: 4, overflow: 'hidden', backgroundColor: '#edf4ff' }}
+      >
+        {whole > 0 &&
+          parts.map((p) => (
+            <div
+              key={p.name}
+              style={{
+                width: `${(Math.max(p.amount, 0) / whole) * 100}%`,
+                backgroundColor: p.color,
+              }}
+            />
+          ))}
+      </div>
+      {parts.map((p) => (
+        <div key={p.name} className="is-flex mt-1">
+          <div
+            className="mr-2"
+            style={{
+              flex: 'none',
+              width: 9,
+              height: 9,
+              marginTop: 8,
+              borderRadius: '50%',
+              backgroundColor: p.color,
+            }}
+          />
+          <div className="is-flex-grow-1">
+            <div className="is-flex is-justify-content-space-between">
+              <span>{p.name}</span>
+              <span className="has-text-weight-semibold">{sum(p.amount)}</span>
+            </div>
+            {p.note && <div className="is-size-7 has-text-grey">{p.note}</div>}
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
 function Card({
   name,
   color,
@@ -305,6 +421,8 @@ function Card({
   plan,
   spent,
   currency,
+  isJar = false,
+  isUnplanned = false,
   movement = null,
   expectationRatio,
   onClick,
@@ -317,6 +435,8 @@ function Card({
   plan: number | null
   spent: number
   currency: string
+  isJar?: boolean
+  isUnplanned?: boolean // money was spent, but there is no plan
   movement?: string | null
   expectationRatio: number | null
   onClick: () => void
@@ -343,6 +463,7 @@ function Card({
                 totalAmount={plan}
                 spentAmount={spent}
                 externalRatio={expectationRatio}
+                isJar={isJar}
               />
             </div>
           )}
@@ -350,6 +471,7 @@ function Card({
             <div className="is-size-7 has-text-grey">
               потрачено {money(spent, currency)}
               {plan !== null && ` из ${money(plan, currency)}`}
+              {isUnplanned && ' · плана нет'}
             </div>
           )}
           {movement && <div className="is-size-7 has-text-grey">{movement}</div>}

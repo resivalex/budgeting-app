@@ -4,6 +4,7 @@ interface Props {
   totalAmount: number
   spentAmount: number
   externalRatio: number | null
+  isJar?: boolean
 }
 
 const ProgressBarWrapper = styled.div`
@@ -22,9 +23,13 @@ const ProfitBar = styled.div<{ width: number }>`
   background-color: #4ec56d;
 `
 
-const SpentBar = styled.div<{ width: number }>`
+export const PLAN_COLOR = '#6097d9'
+export const JAR_COLOR = '#8f7fd6'
+export const OVER_COLOR = '#ff6741'
+
+const SpentBar = styled.div<{ width: number; $isJar: boolean }>`
   width: ${({ width }) => width * 100}%;
-  background-color: #6097d9;
+  background-color: ${({ $isJar }) => ($isJar ? JAR_COLOR : PLAN_COLOR)};
 `
 
 const RemainingBar = styled.div<{ width: number }>`
@@ -34,7 +39,7 @@ const RemainingBar = styled.div<{ width: number }>`
 
 const OverdraftBar = styled.div<{ width: number }>`
   width: ${({ width }) => width * 100}%;
-  background-color: #ff6741;
+  background-color: ${OVER_COLOR};
 `
 
 const ExternalRatioBar = styled.div<{ $left: number }>`
@@ -47,7 +52,12 @@ const ExternalRatioBar = styled.div<{ $left: number }>`
   opacity: 0.3;
 `
 
-export default function BudgetProgressBar({ totalAmount, spentAmount, externalRatio }: Props) {
+export default function BudgetProgressBar({
+  totalAmount,
+  spentAmount,
+  externalRatio,
+  isJar = false,
+}: Props) {
   let profitRatio = 0
   let remainingRatio = 0
   let spentRatio = 0
@@ -74,7 +84,7 @@ export default function BudgetProgressBar({ totalAmount, spentAmount, externalRa
     <ProgressBarWrapper>
       <ProgressBarContainer>
         {profitRatio > 0 && <ProfitBar width={profitRatio} />}
-        {spentRatio > 0 && <SpentBar width={spentRatio} />}
+        {spentRatio > 0 && <SpentBar width={spentRatio} $isJar={isJar} />}
         {remainingRatio > 0 && <RemainingBar width={remainingRatio} />}
         {overdraftRatio > 0 && <OverdraftBar width={overdraftRatio} />}
       </ProgressBarContainer>

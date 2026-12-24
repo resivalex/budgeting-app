@@ -21,6 +21,7 @@ export default function EnvelopesContainer({ onSave, onDelete, onTransactionRemo
   const {
     envelopes,
     budgets,
+    spending,
     availableMonths,
     selectedMonth,
     expectationRatio,
@@ -49,6 +50,7 @@ export default function EnvelopesContainer({ onSave, onDelete, onTransactionRemo
     <Envelopes
       envelopes={envelopes}
       budgets={budgets}
+      spending={spending}
       moves={moves}
       buckets={buckets.buckets}
       currencies={currencies}
