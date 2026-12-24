@@ -16,6 +16,7 @@ interface Props {
   spending: MonthSpending | null // null: no rates for the month yet
   moves: MoveDTO[]
   planItems: PlanItemDTO[]
+  people: string[]
   buckets: BucketDTO[]
   currencies: string[]
   mainCurrency: string // the default currency of a new move
@@ -54,6 +55,7 @@ export default function Envelopes({
   spending,
   moves,
   planItems,
+  people,
   buckets,
   currencies,
   mainCurrency,
@@ -324,6 +326,7 @@ export default function Envelopes({
           onPlanChange={onPlanChange}
           onTransactionRemove={onTransactionRemove}
           items={planItems.filter((i) => i.bucket === openId && i.month === month)}
+          people={people}
           onItemsSave={onItemsSave}
         />
       )}

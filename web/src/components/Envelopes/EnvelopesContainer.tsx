@@ -4,6 +4,7 @@ import {
   monthCalendarAtom,
   movesAtom,
   planItemsAtom,
+  planListAtom,
   transactionsAggregationsAtom,
 } from '@/state'
 import { BucketDTO, MoveDTO, PlanItemDTO } from '@/types'
@@ -26,6 +27,7 @@ export default function EnvelopesContainer({
 }: Props) {
   const moves = useAtomValue(movesAtom)
   const planItems = useAtomValue(planItemsAtom)
+  const { people } = useAtomValue(planListAtom)
   const [buckets, setBuckets] = useAtom(bucketsAtom)
   const { dbService } = useServices()
   const currencies = useAtomValue(transactionsAggregationsAtom).currencies
@@ -66,6 +68,7 @@ export default function EnvelopesContainer({
       spending={spending}
       moves={moves}
       planItems={planItems}
+      people={people}
       buckets={buckets.buckets}
       currencies={currencies}
       mainCurrency={mainCurrency}

@@ -19,8 +19,8 @@ export {
   decide,
   getRepeating,
   getUndecided,
+  groupByPerson,
   isPlanOutdated,
-  nextAuthor,
   sortPlanItems,
   toggleBought,
 } from './PlanList'

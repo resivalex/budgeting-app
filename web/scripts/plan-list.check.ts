@@ -8,8 +8,8 @@ import {
   decide,
   getRepeating,
   getUndecided,
+  groupByPerson,
   isPlanOutdated,
-  nextAuthor,
   sortPlanItems,
   toggleBought,
 } from '@/domain/PlanList'
@@ -65,11 +65,23 @@ equal(
   ['Week 1-6', 'Week 7-13', 'Week 14-20'],
 )
 
-// authors
-equal(nextAuthor(['Author 1', 'Author 2'], 'Author 1'), 'Author 2')
-equal(nextAuthor(['Author 1', 'Author 2'], 'Author 2'), 'Author 1')
-equal(nextAuthor(['Author 1', 'Author 2'], ''), 'Author 1')
-equal(nextAuthor([], 'Author 1'), 'Author 1')
+// people in the order of the setting, then the rest
+equal(
+  groupByPerson(
+    [
+      item('b', dec, { person: 'P3' }),
+      item('d', dec, { person: 'P2' }),
+      item('c', dec, { person: 'P1' }),
+      item('a', dec, { person: 'P2' }),
+    ],
+    ['P2', 'P0', 'P1'],
+  ).map(([person, own]) => [person, own.map((i) => i.name)]),
+  [
+    ['P2', ['a', 'd']],
+    ['P1', ['c']],
+    ['P3', ['b']],
+  ],
+)
 
 // sums
 const rates: any = {

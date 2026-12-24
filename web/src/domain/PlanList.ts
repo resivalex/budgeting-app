@@ -44,8 +44,12 @@ export function toggleBought(item: PlanItemDTO): PlanItemDTO {
 export const sortPlanItems = (items: PlanItemDTO[]) =>
   [...items].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
 
-export function nextAuthor(authors: string[], author: string): string {
-  return authors[(authors.indexOf(author) + 1) % authors.length] ?? author
+// In the order of the setting, then those who are not in it any more.
+export function groupByPerson(items: PlanItemDTO[], people: string[]): [string, PlanItemDTO[]][] {
+  const groups = _.groupBy(sortPlanItems(items), 'person')
+  return _.union(people, Object.keys(groups))
+    .filter((person) => groups[person])
+    .map((person) => [person, groups[person]])
 }
 
 export interface PlanBudget {

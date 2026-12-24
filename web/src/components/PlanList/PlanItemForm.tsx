@@ -1,11 +1,11 @@
 import { type ReactNode, useState } from 'react'
 import dayjs from 'dayjs'
 import { BucketDTO, PlanItemDTO, PlanListDTO } from '@/types'
-import { nextAuthor } from '@/domain'
 
 interface Props {
   item: PlanItemDTO
   isNew: boolean
+  isReadOnly: boolean
   planList: PlanListDTO
   buckets: BucketDTO[]
   currencies: string[]
@@ -18,6 +18,7 @@ interface Props {
 export default function PlanItemForm({
   item,
   isNew,
+  isReadOnly,
   planList,
   buckets,
   currencies,
@@ -29,6 +30,8 @@ export default function PlanItemForm({
   const [draft, setDraft] = useState(item)
   const [isSaving, setIsSaving] = useState(false)
   const amount = parseFloat(draft.amount.replace(',', '.'))
+  // a name that is not in the setting any more stays as it is
+  const authors = [...new Set([...planList.authors, item.author])].filter(Boolean)
   const isValid = draft.name.trim() !== '' && draft.bucket !== '' && amount >= 0
   const set = (field: keyof PlanItemDTO) => (e: { target: { value: string } }) =>
     setDraft({ ...draft, [field]: e.target.value })
@@ -79,93 +82,104 @@ export default function PlanItemForm({
           <button className="delete" onClick={onClose} aria-label="close"></button>
         </header>
         <section className="modal-card-body p-3">
-          <Field label="Название">
-            <input className="input is-small" value={draft.name} onChange={set('name')} />
-          </Field>
-          <Field label="Бюджет">
-            {select('bucket', [['', '—'], ...buckets.map((b): [string, string] => [b.id, b.name])])}
-          </Field>
-          <Field label="Сумма">
-            <div className="is-flex">
-              <div style={{ flex: 'none' }}>
-                {select(
-                  'currency',
-                  currencies.map((c) => [c, c]),
-                )}
+          <fieldset disabled={isReadOnly}>
+            <Field label="Название">
+              <input className="input is-small" value={draft.name} onChange={set('name')} />
+            </Field>
+            <Field label="Бюджет">
+              {select('bucket', [
+                ['', '—'],
+                ...buckets.map((b): [string, string] => [b.id, b.name]),
+              ])}
+            </Field>
+            <Field label="Сумма">
+              <div className="is-flex">
+                <div style={{ flex: 'none' }}>
+                  {select(
+                    'currency',
+                    currencies.map((c) => [c, c]),
+                  )}
+                </div>
+                <input
+                  className="input is-small ml-2"
+                  inputMode="decimal"
+                  aria-label="Сумма"
+                  value={draft.amount}
+                  onChange={set('amount')}
+                />
               </div>
-              <input
-                className="input is-small mx-2"
-                inputMode="decimal"
-                aria-label="Сумма"
-                value={draft.amount}
-                onChange={set('amount')}
-              />
-              {planList.authors.length > 0 && (
-                <button
-                  className="button is-small is-light"
-                  aria-label={`Сумму предложил: ${draft.author}. Сменить`}
-                  onClick={() =>
-                    setDraft({ ...draft, author: nextAuthor(planList.authors, draft.author) })
-                  }
-                >
-                  {draft.author || '—'}
-                </button>
-              )}
-            </div>
-          </Field>
-          {planList.people.length > 0 && (
-            <Field label="Для кого">
+            </Field>
+            {authors.length > 0 && (
+              <Field label="Кто предложил сумму">
+                {authors.map((a) => (
+                  <label key={a} className="radio is-size-7 py-1 mr-4">
+                    <input
+                      type="radio"
+                      name="author"
+                      className="mr-2"
+                      checked={draft.author === a}
+                      onChange={() => setDraft({ ...draft, author: a })}
+                    />
+                    {a}
+                  </label>
+                ))}
+              </Field>
+            )}
+            {planList.people.length > 0 && (
+              <Field label="Для кого">
+                {select(
+                  'person',
+                  [...new Set([...planList.people, draft.person])].map((p) => [p, p || '—']),
+                )}
+              </Field>
+            )}
+            <Field label="Месяц">
               {select(
-                'person',
-                // a name that is not in the setting any more stays as it is
-                [...new Set([...planList.people, draft.person])].map((p) => [p, p || '—']),
+                'month',
+                months.map((m) => [m, m ? dayjs(m).format('MMMM YYYY') : 'Отложенное']),
               )}
             </Field>
-          )}
-          <Field label="Месяц">
-            {select(
-              'month',
-              months.map((m) => [m, m ? dayjs(m).format('MMMM YYYY') : 'Отложенное']),
+            <Field label="Комментарий">
+              <input className="input is-small" value={draft.comment} onChange={set('comment')} />
+            </Field>
+            {draft.month !== '' && (
+              <label className="checkbox is-size-7">
+                <input
+                  type="checkbox"
+                  className="mr-2"
+                  checked={!!draft.repeats}
+                  onChange={(e) => {
+                    const { repeats: _repeats, ...rest } = draft
+                    setDraft(e.target.checked ? { ...rest, repeats: true } : rest)
+                  }}
+                />
+                Каждый месяц
+              </label>
             )}
-          </Field>
-          <Field label="Комментарий">
-            <input className="input is-small" value={draft.comment} onChange={set('comment')} />
-          </Field>
-          {draft.month !== '' && (
-            <label className="checkbox is-size-7">
-              <input
-                type="checkbox"
-                className="mr-2"
-                checked={!!draft.repeats}
-                onChange={(e) => {
-                  const { repeats: _repeats, ...rest } = draft
-                  setDraft(e.target.checked ? { ...rest, repeats: true } : rest)
-                }}
-              />
-              Каждый месяц
-            </label>
-          )}
-          <div className="buttons mt-3">
-            <button
-              className="button is-small is-info"
-              disabled={!isValid || isSaving}
-              onClick={() => run(save)}
-            >
-              Сохранить
-            </button>
-            {!isNew && (
+          </fieldset>
+          {!isReadOnly && (
+            <div className="buttons mt-3">
               <button
-                className="button is-small is-danger is-light"
-                disabled={isSaving}
-                onClick={() => run(onDelete)}
+                className="button is-small is-info"
+                disabled={!isValid || isSaving}
+                onClick={() => run(save)}
               >
-                Удалить
+                Сохранить
               </button>
-            )}
-            <button className="button is-small" onClick={onClose}>
-              Отмена
-            </button>
-          </div>
+              {!isNew && (
+                <button
+                  className="button is-small is-danger is-light"
+                  disabled={isSaving}
+                  onClick={() => run(onDelete)}
+                >
+                  Удалить
+                </button>
+              )}
+              <button className="button is-small" onClick={onClose}>
+                Отмена
+              </button>
+            </div>
+          )}
         </section>
       </div>
     </div>

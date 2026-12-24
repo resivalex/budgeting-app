@@ -10,7 +10,6 @@ import {
   getRepeating,
   getUndecided,
   isPlanOutdated,
-  nextAuthor,
   PlanBudget,
   PlanUpdate,
   sortPlanItems,
@@ -19,7 +18,7 @@ import {
 import { shiftMonth } from '@/utils/month-calendar'
 import { convertCurrencyCodeToSymbol, formatFinancialAmount } from '@/utils'
 import PlanItemForm from './PlanItemForm'
-import PlanItemRow, { itemAmount } from './PlanItemRow'
+import PlanItemRows, { itemAmount } from './PlanItemRows'
 
 interface Props {
   month: string // '' — put-off items
@@ -145,21 +144,21 @@ export default function PlanList({
     await onItemsSave([saved], saved._id === editing!._id ? [] : [editing!._id])
   }
 
-  const renderItem = (item: PlanItemDTO) => (
-    <PlanItemRow
-      key={item._id}
-      item={item}
-      onToggle={isLater ? undefined : () => void onItemsSave([toggleBought(item)])}
-      onAuthorClick={
-        isPast || planList.authors.length === 0
-          ? undefined
-          : () => void onItemsSave([{ ...item, author: nextAuthor(planList.authors, item.author) }])
-      }
-      onClick={isPast ? undefined : () => setEditing(item)}
+  const renderItems = (own: PlanItemDTO[]) => (
+    <PlanItemRows
+      items={own}
+      people={planList.people}
+      onToggle={isLater ? undefined : (item) => void onItemsSave([toggleBought(item)])}
+      onClick={setEditing}
     />
   )
 
-  const putOff = sortPlanItems(items.filter((i) => i.month === ''))
+  const putOff = budgets
+    .map((b) => ({
+      ...b.envelope,
+      items: items.filter((i) => !i.month && i.bucket === b.envelope.id),
+    }))
+    .filter((b) => b.items.length > 0)
 
   return (
     <>
@@ -283,9 +282,18 @@ export default function PlanList({
         {isLater && putOff.length === 0 && (
           <p className="px-2 has-text-grey">Здесь будет то, что вы отложили</p>
         )}
-        {isLater && putOff.length > 0 && (
-          <div className="box py-0 px-1">{putOff.map(renderItem)}</div>
-        )}
+        {isLater &&
+          putOff.map((b) => (
+            <div key={b.id} className="box my-3 p-0" style={{ overflow: 'hidden' }}>
+              <div
+                className="px-3 py-2 has-text-weight-semibold"
+                style={{ borderLeft: `5px solid ${b.color}` }}
+              >
+                {b.name}
+              </div>
+              <div className="px-1">{renderItems(b.items)}</div>
+            </div>
+          ))}
 
         {!isLater &&
           shown.map((b) => (
@@ -327,7 +335,7 @@ export default function PlanList({
                   />
                 )}
               </div>
-              <div className="px-1">{b.items.map(renderItem)}</div>
+              <div className="px-1">{renderItems(b.items)}</div>
               {isEditable && (
                 <button
                   className="button is-small is-ghost"
@@ -343,11 +351,12 @@ export default function PlanList({
       {editing && (
         <PlanItemForm
           item={editing}
+          isReadOnly={isPast}
           isNew={!items.some((i) => i._id === editing._id)}
           planList={planList}
           buckets={buckets.filter((b) => budgets.some((x) => x.envelope.id === b.id))}
           currencies={currencies}
-          months={[currentMonth, nextMonth, '']}
+          months={isPast ? [month] : [currentMonth, nextMonth, '']}
           onSave={saveItem}
           onDelete={() => onItemsSave([], [editing._id])}
           onClose={() => setEditing(null)}

@@ -8,14 +8,13 @@ import {
   EnvelopeMonth,
   EnvelopeOperation,
   isPlannable,
-  sortPlanItems,
   toggleBought,
 } from '@/domain'
 import type { MonthCalendar } from '@/utils/month-calendar'
 import { convertCurrencyCodeToSymbol, formatFinancialAmount } from '@/utils'
 import TransactionTile from '../Transactions/Transaction/TransactionTile'
 import TransactionInfoModal from '../Transactions/TransactionInfoModal'
-import PlanItemRow from '../PlanList/PlanItemRow'
+import PlanItemRows from '../PlanList/PlanItemRows'
 
 type Section = 'operations' | 'plan' | 'about'
 
@@ -40,6 +39,7 @@ interface Props {
   ) => Promise<void>
   onTransactionRemove: (id: string) => Promise<void>
   items: PlanItemDTO[] // of this envelope and month
+  people: string[] // in the order of their groups
   onItemsSave: (items: PlanItemDTO[]) => Promise<void>
 }
 
@@ -261,6 +261,7 @@ function Plan({
   month,
   onPlanChange,
   items,
+  people,
   onItemsSave,
 }: Props & { envelope: EnvelopeMonth }) {
   const { plan } = e
@@ -412,13 +413,11 @@ function Plan({
 
       {items.length > 0 && (
         <div className="mt-4">
-          {sortPlanItems(items).map((item) => (
-            <PlanItemRow
-              key={item._id}
-              item={item}
-              onToggle={() => void onItemsSave([toggleBought(item)])}
-            />
-          ))}
+          <PlanItemRows
+            items={items}
+            people={people}
+            onToggle={(item) => void onItemsSave([toggleBought(item)])}
+          />
         </div>
       )}
     </>

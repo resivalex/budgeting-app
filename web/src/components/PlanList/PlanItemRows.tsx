@@ -1,0 +1,85 @@
+import { PlanItemDTO } from '@/types'
+import { groupByPerson } from '@/domain'
+import { convertCurrencyCodeToSymbol, formatFinancialAmount } from '@/utils'
+
+export const itemAmount = ({ amount, currency }: PlanItemDTO) =>
+  `${formatFinancialAmount(parseFloat(amount), 0)} ${convertCurrencyCodeToSymbol(currency)}`
+
+interface Props {
+  items: PlanItemDTO[]
+  people: string[]
+  onToggle?: (item: PlanItemDTO) => void // absent: put-off items, there is nothing to tick
+  onClick?: (item: PlanItemDTO) => void
+}
+
+// The items of one budget, grouped by the person they are for.
+export default function PlanItemRows({ items, people, onToggle, onClick }: Props) {
+  return (
+    <>
+      {groupByPerson(items, people).map(([person, own]) => (
+        <div key={person}>
+          {person && (
+            <div
+              className="is-size-7 has-text-weight-semibold has-text-grey px-2 pt-2"
+              style={{ borderTop: '1px solid #f0f0f0' }}
+            >
+              {person}
+            </div>
+          )}
+          {own.map((item, n) => (
+            <Row
+              key={item._id}
+              item={item}
+              hasLine={!person || n > 0}
+              onToggle={onToggle && (() => onToggle(item))}
+              onClick={onClick && (() => onClick(item))}
+            />
+          ))}
+        </div>
+      ))}
+    </>
+  )
+}
+
+function Row({
+  item,
+  hasLine,
+  onToggle,
+  onClick,
+}: {
+  item: PlanItemDTO
+  hasLine: boolean
+  onToggle?: () => void
+  onClick?: () => void
+}) {
+  const details = [item.repeats && 'каждый месяц', item.comment].filter(Boolean)
+  return (
+    <div
+      className="is-flex py-2 px-2"
+      style={{ borderTop: hasLine ? '1px solid #f0f0f0' : undefined }}
+    >
+      {onToggle && (
+        <label className="pr-3" style={{ flex: 'none' }}>
+          <input
+            type="checkbox"
+            style={{ width: 20, height: 20 }}
+            checked={!!item.bought}
+            onChange={onToggle}
+            aria-label={`Куплено: ${item.name}`}
+          />
+        </label>
+      )}
+      <div
+        className={`is-flex-grow-1 ${onClick ? 'is-clickable' : ''}`}
+        style={{ minWidth: 0 }}
+        onClick={onClick}
+      >
+        <div className={item.bought ? 'has-text-grey' : ''}>{item.name}</div>
+        <div className="is-size-7 has-text-grey">{details.join(' · ')}</div>
+      </div>
+      <div className="has-text-right pl-2" style={{ flex: 'none' }}>
+        <div className={item.bought ? 'has-text-grey' : ''}>{itemAmount(item)}</div>
+      </div>
+    </div>
+  )
+}
