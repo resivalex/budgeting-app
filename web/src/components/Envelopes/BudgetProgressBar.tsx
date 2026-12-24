@@ -4,7 +4,7 @@ interface Props {
   totalAmount: number
   spentAmount: number
   externalRatio: number | null
-  isJar?: boolean
+  jarAmount?: number // the part of the spending that came from the leftover of a piggy bank
 }
 
 const ProgressBarWrapper = styled.div`
@@ -27,9 +27,14 @@ export const PLAN_COLOR = '#6097d9'
 export const JAR_COLOR = '#8f7fd6'
 export const OVER_COLOR = '#ff6741'
 
-const SpentBar = styled.div<{ width: number; $isJar: boolean }>`
+const SpentBar = styled.div<{ width: number }>`
   width: ${({ width }) => width * 100}%;
-  background-color: ${({ $isJar }) => ($isJar ? JAR_COLOR : PLAN_COLOR)};
+  background-color: ${PLAN_COLOR};
+`
+
+const JarBar = styled.div<{ width: number }>`
+  width: ${({ width }) => width * 100}%;
+  background-color: ${JAR_COLOR};
 `
 
 const RemainingBar = styled.div<{ width: number }>`
@@ -56,11 +61,12 @@ export default function BudgetProgressBar({
   totalAmount,
   spentAmount,
   externalRatio,
-  isJar = false,
+  jarAmount = 0,
 }: Props) {
   let profitRatio = 0
   let remainingRatio = 0
   let spentRatio = 0
+  let jarRatio = 0
   let overdraftRatio = 0
 
   // zero, or a leftover overspent by more than was added
@@ -75,7 +81,8 @@ export default function BudgetProgressBar({
   } else {
     const maxAmount = Math.max(totalAmount, spentAmount, totalAmount - spentAmount)
     profitRatio = Math.max(-spentAmount / maxAmount, 0)
-    spentRatio = Math.min(spentAmount, totalAmount) / maxAmount
+    jarRatio = jarAmount / maxAmount
+    spentRatio = Math.min(spentAmount, totalAmount) / maxAmount - jarRatio
     remainingRatio = Math.max((totalAmount - spentAmount) / maxAmount, 0)
     overdraftRatio = Math.max((spentAmount - totalAmount) / maxAmount, 0)
   }
@@ -84,7 +91,8 @@ export default function BudgetProgressBar({
     <ProgressBarWrapper>
       <ProgressBarContainer>
         {profitRatio > 0 && <ProfitBar width={profitRatio} />}
-        {spentRatio > 0 && <SpentBar width={spentRatio} $isJar={isJar} />}
+        {spentRatio > 0 && <SpentBar width={spentRatio} />}
+        {jarRatio > 0 && <JarBar width={jarRatio} />}
         {remainingRatio > 0 && <RemainingBar width={remainingRatio} />}
         {overdraftRatio > 0 && <OverdraftBar width={overdraftRatio} />}
       </ProgressBarContainer>

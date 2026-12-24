@@ -139,7 +139,7 @@ export default function Envelopes({
         leftCurrency={currency}
         plan={budget ? (own?.total ?? budget.amount) : null}
         spent={budget?.spentAmount ?? e.spent}
-        isJar={own?.isJar}
+        jarAmount={own?.fromJar}
         isUnplanned={!budget && own?.group === 'over'}
         currency={budget?.currency ?? e.currency}
         movement={movement(e, rate, currency)}
@@ -160,11 +160,12 @@ export default function Envelopes({
   function renderGroup(title: string, group: string, amount: string | null = null) {
     const selected = inGroup(group)
     if (selected.length === 0) return null
+    const left = selected.reduce((sum, e) => sum + (spending?.envelopes.get(e.id)?.left ?? 0), 0)
     return (
       <div className="mt-5">
         <div className="px-2 is-flex is-justify-content-space-between has-text-grey">
           <span>{title}</span>
-          <span>{amount}</span>
+          <span>{amount ?? (spending && `осталось ${money(left, spending.currency)}`)}</span>
         </div>
         {selected.map(renderEnvelope)}
       </div>
@@ -267,19 +268,11 @@ export default function Envelopes({
         {spending && (
           <>
             {renderGroup('Сверх плана', 'over', money(spending.over, spending.currency))}
-            {renderGroup(
-              'В пределах плана',
-              'plan',
-              `осталось ${money(spending.planTotal - spending.fromPlan, spending.currency)}`,
-            )}
-            {renderGroup(
-              'Кубышки',
-              'jar',
-              `осталось ${money(spending.jarsTotal - spending.fromJars, spending.currency)}`,
-            )}
+            {renderGroup('В пределах плана', 'plan')}
+            {renderGroup('Кубышки', 'jar')}
           </>
         )}
-        {renderGroup('Без плана', 'none')}
+        {renderGroup('Без плана', 'none', '')}
         {rest && rest.transactions.length > 0 && (
           <div className="mt-5">
             <Card
@@ -348,13 +341,13 @@ function SpendingSummary({
       name: 'Из плана',
       color: PLAN_COLOR,
       amount: s.fromPlan,
-      note: `осталось ${sum(s.planTotal - s.fromPlan)} из ${sum(s.planTotal)}`,
+      note: `осталось ${sum(s.planLeft)} из ${sum(s.planTotal)}`,
     },
     {
       name: 'Из кубышек',
       color: JAR_COLOR,
       amount: s.fromJars,
-      note: `осталось ${sum(s.jarsTotal - s.fromJars)}`,
+      note: `осталось ${sum(s.jarsLeft)} с прошлых месяцев`,
     },
     {
       name: 'Сверх плана',
@@ -365,7 +358,7 @@ function SpendingSummary({
   ]
   // the free part of the bar is what is left of the plan
   const spentOnBar = parts.reduce((all, p) => all + Math.max(p.amount, 0), 0)
-  const whole = spentOnBar + s.planTotal - Math.max(s.fromPlan, 0)
+  const whole = spentOnBar + s.planLeft
   return (
     <div className="box my-2 py-2 px-3 is-clickable" onClick={onClick}>
       <div className="is-flex is-justify-content-space-between is-align-items-baseline">
@@ -421,7 +414,7 @@ function Card({
   plan,
   spent,
   currency,
-  isJar = false,
+  jarAmount,
   isUnplanned = false,
   movement = null,
   expectationRatio,
@@ -435,7 +428,7 @@ function Card({
   plan: number | null
   spent: number
   currency: string
-  isJar?: boolean
+  jarAmount?: number
   isUnplanned?: boolean // money was spent, but there is no plan
   movement?: string | null
   expectationRatio: number | null
@@ -463,7 +456,7 @@ function Card({
                 totalAmount={plan}
                 spentAmount={spent}
                 externalRatio={expectationRatio}
-                isJar={isJar}
+                jarAmount={jarAmount}
               />
             </div>
           )}
