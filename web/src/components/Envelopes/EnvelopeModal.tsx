@@ -8,6 +8,7 @@ import {
   EnvelopeMonth,
   EnvelopeOperation,
   isPlannable,
+  PlanBudget,
   toggleBought,
 } from '@/domain'
 import type { MonthCalendar } from '@/utils/month-calendar'
@@ -38,8 +39,7 @@ interface Props {
     reason: string,
   ) => Promise<void>
   onTransactionRemove: (id: string) => Promise<void>
-  items: PlanItemDTO[] // of this envelope and month
-  people: string[] // in the order of their groups
+  planBudget?: PlanBudget // the list of this envelope and month
   onItemsSave: (items: PlanItemDTO[]) => Promise<void>
 }
 
@@ -260,8 +260,7 @@ function Plan({
   calendar,
   month,
   onPlanChange,
-  items,
-  people,
+  planBudget,
   onItemsSave,
 }: Props & { envelope: EnvelopeMonth }) {
   const { plan } = e
@@ -411,11 +410,11 @@ function Plan({
         </div>
       )}
 
-      {items.length > 0 && (
+      {planBudget && planBudget.items.length > 0 && (
         <div className="mt-4">
           <PlanItemRows
-            items={items}
-            people={people}
+            groups={planBudget.groups}
+            currency={planBudget.currency}
             onToggle={(item) => void onItemsSave([toggleBought(item)])}
           />
         </div>

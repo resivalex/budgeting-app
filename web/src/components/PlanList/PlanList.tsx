@@ -9,16 +9,17 @@ import {
   decide,
   getRepeating,
   getUndecided,
+  groupByPerson,
   isPlanOutdated,
   PlanBudget,
+  PlanGroup,
   PlanUpdate,
   sortPlanItems,
   toggleBought,
 } from '@/domain'
 import { shiftMonth } from '@/utils/month-calendar'
-import { convertCurrencyCodeToSymbol, formatFinancialAmount } from '@/utils'
 import PlanItemForm from './PlanItemForm'
-import PlanItemRows, { itemAmount } from './PlanItemRows'
+import PlanItemRows, { itemAmount, money } from './PlanItemRows'
 
 interface Props {
   month: string // '' — put-off items
@@ -33,9 +34,6 @@ interface Props {
   onItemsSave: (items: PlanItemDTO[], removedIds?: string[]) => Promise<void>
   onPlansSave: (plans: PlanUpdate[], reason: string) => Promise<void>
 }
-
-const money = (amount: number, currency: string) =>
-  `${formatFinancialAmount(amount, 0)} ${convertCurrencyCodeToSymbol(currency)}`
 
 export default function PlanList({
   month,
@@ -144,10 +142,10 @@ export default function PlanList({
     await onItemsSave([saved], saved._id === editing!._id ? [] : [editing!._id])
   }
 
-  const renderItems = (own: PlanItemDTO[]) => (
+  const renderItems = (groups: PlanGroup[], currency = '') => (
     <PlanItemRows
-      items={own}
-      people={planList.people}
+      groups={groups}
+      currency={currency}
       onToggle={isLater ? undefined : (item) => void onItemsSave([toggleBought(item)])}
       onClick={setEditing}
     />
@@ -291,7 +289,7 @@ export default function PlanList({
               >
                 {b.name}
               </div>
-              <div className="px-1">{renderItems(b.items)}</div>
+              <div className="px-1">{renderItems(groupByPerson(b.items, planList.people))}</div>
             </div>
           ))}
 
@@ -335,7 +333,7 @@ export default function PlanList({
                   />
                 )}
               </div>
-              <div className="px-1">{renderItems(b.items)}</div>
+              <div className="px-1">{renderItems(b.groups, b.currency)}</div>
               {isEditable && (
                 <button
                   className="button is-small is-ghost"

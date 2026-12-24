@@ -1,32 +1,35 @@
 import { PlanItemDTO } from '@/types'
-import { groupByPerson } from '@/domain'
+import { PlanGroup } from '@/domain'
 import { convertCurrencyCodeToSymbol, formatFinancialAmount } from '@/utils'
 
-export const itemAmount = ({ amount, currency }: PlanItemDTO) =>
-  `${formatFinancialAmount(parseFloat(amount), 0)} ${convertCurrencyCodeToSymbol(currency)}`
+export const money = (amount: number, currency: string) =>
+  `${formatFinancialAmount(amount, 0)} ${convertCurrencyCodeToSymbol(currency)}`
+
+export const itemAmount = ({ amount, currency }: PlanItemDTO) => money(parseFloat(amount), currency)
 
 interface Props {
-  items: PlanItemDTO[]
-  people: string[]
+  groups: PlanGroup[]
+  currency: string // of the sums
   onToggle?: (item: PlanItemDTO) => void // absent: put-off items, there is nothing to tick
   onClick?: (item: PlanItemDTO) => void
 }
 
 // The items of one budget, grouped by the person they are for.
-export default function PlanItemRows({ items, people, onToggle, onClick }: Props) {
+export default function PlanItemRows({ groups, currency, onToggle, onClick }: Props) {
   return (
     <>
-      {groupByPerson(items, people).map(([person, own]) => (
+      {groups.map(({ person, items, sum }) => (
         <div key={person}>
           {person && (
             <div
-              className="is-size-7 has-text-weight-semibold has-text-grey px-2 pt-2"
+              className="is-size-7 has-text-grey is-flex is-justify-content-space-between px-2 pt-2"
               style={{ borderTop: '1px solid #f0f0f0' }}
             >
-              {person}
+              <span className="has-text-weight-semibold">{person}</span>
+              {sum !== null && <span>{money(sum, currency)}</span>}
             </div>
           )}
-          {own.map((item, n) => (
+          {items.map((item, n) => (
             <Row
               key={item._id}
               item={item}

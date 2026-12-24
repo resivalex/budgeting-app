@@ -75,7 +75,7 @@ equal(
       item('a', dec, { person: 'P2' }),
     ],
     ['P2', 'P0', 'P1'],
-  ).map(([person, own]) => [person, own.map((i) => i.name)]),
+  ).map((g) => [g.person, g.items.map((i) => i.name)]),
   [
     ['P2', ['a', 'd']],
     ['P1', ['c']],
@@ -109,8 +109,8 @@ const limits: any = {
   ],
 }
 const list = [
-  item('one', jan),
-  item('two', jan, { currency: 'USD', amount: '10.70', bought: true }),
+  item('one', jan, { person: 'P2' }),
+  item('two', jan, { currency: 'USD', amount: '10.70', bought: true, person: 'P1' }),
   item('other month', dec),
   item('three', jan, { bucket: 'jar' }),
   item('four', jan, { bucket: 'jar', bought: true }),
@@ -130,6 +130,7 @@ const budgets = buildPlanBudgets(
   limits,
   rates,
   jan,
+  ['P1', 'P2'],
 )
 equal(
   budgets.map((b) => [b.envelope.id, b.currency, b.listed, b.target]),
@@ -140,6 +141,18 @@ equal(
     ['unknown rate', 'EUR', null, null],
     ['unused', 'EUR', 0, null],
   ],
+)
+// sums of people add up to the sum of the budget; one person has no own sum
+equal(
+  budgets[0].groups.map((g) => [g.person, g.sum]),
+  [
+    ['P1', 5],
+    ['P2', 100],
+  ],
+)
+equal(
+  budgets[2].groups.map((g) => g.sum),
+  [null],
 )
 const planned = (plan: number | null, isTopUp = false): any => ({ plan, envelope: { isTopUp } })
 equal(isPlanOutdated(planned(null), 0), true)

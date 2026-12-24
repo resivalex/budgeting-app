@@ -27,5 +27,5 @@ What to buy and pay for in a month, line by line. The sums of the list become th
 
 - Month picker: the next month, the current one, older ones that have items, and «Отложенное». Opens on the current month.
 - On top: the sum of the list, the plan and «Записать в план»; then «Начать …» and the items waiting for a decision; then the budgets.
-- Inside a budget the items are grouped by the person they are for, in the order of `people` in `cfg:plan_list`: the same name for two people is not confused. The same in «Отложенное» and on the plan tab of an envelope.
+- Inside a budget the items are grouped by the person they are for, in the order of `people` in `cfg:plan_list`: the same name for two people is not confused. When there are several people, each has the sum of their items in the currency of the budget. The same on the plan tab of an envelope; «Отложенное» is grouped too, without sums.
 - A tap on an item opens its form; another month chosen there moves the item.

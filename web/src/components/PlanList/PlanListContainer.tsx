@@ -32,8 +32,16 @@ export default function PlanListContainer({ onItemsSave }: Props) {
   const { envelopes, selectedMonth, setSelectedMonth, updatePlans } = useBudgetsDomain(dbService)
 
   const budgets = useMemo(
-    () => buildPlanBudgets(items, envelopes, spendingLimits, currencyConfigs, selectedMonth),
-    [items, envelopes, spendingLimits, currencyConfigs, selectedMonth],
+    () =>
+      buildPlanBudgets(
+        items,
+        envelopes,
+        spendingLimits,
+        currencyConfigs,
+        selectedMonth,
+        planList.people,
+      ),
+    [items, envelopes, spendingLimits, currencyConfigs, selectedMonth, planList],
   )
   const month = isLater ? '' : selectedMonth
 

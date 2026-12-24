@@ -1,13 +1,17 @@
+import { useMemo } from 'react'
 import { useAtom, useAtomValue } from 'jotai'
 import {
   bucketsAtom,
+  currencyConfigsAtom,
   monthCalendarAtom,
   movesAtom,
   planItemsAtom,
   planListAtom,
+  spendingLimitsAtom,
   transactionsAggregationsAtom,
 } from '@/state'
 import { BucketDTO, MoveDTO, PlanItemDTO } from '@/types'
+import { buildPlanBudgets } from '@/domain'
 import { useServices } from '@/services'
 import { useBudgetsDomain } from '@/hooks'
 import Envelopes from './Envelopes'
@@ -28,6 +32,8 @@ export default function EnvelopesContainer({
   const moves = useAtomValue(movesAtom)
   const planItems = useAtomValue(planItemsAtom)
   const { people } = useAtomValue(planListAtom)
+  const spendingLimits = useAtomValue(spendingLimitsAtom)
+  const currencyConfigs = useAtomValue(currencyConfigsAtom)
   const [buckets, setBuckets] = useAtom(bucketsAtom)
   const { dbService } = useServices()
   const currencies = useAtomValue(transactionsAggregationsAtom).currencies
@@ -44,6 +50,19 @@ export default function EnvelopesContainer({
     setSelectedMonth,
     updateBudgetItem,
   } = useBudgetsDomain(dbService)
+
+  const planBudgets = useMemo(
+    () =>
+      buildPlanBudgets(
+        planItems,
+        envelopes,
+        spendingLimits,
+        currencyConfigs,
+        selectedMonth,
+        people,
+      ),
+    [planItems, envelopes, spendingLimits, currencyConfigs, selectedMonth, people],
+  )
 
   const mainCurrency = currencies[0] || ''
 
@@ -67,8 +86,7 @@ export default function EnvelopesContainer({
       budgets={budgets}
       spending={spending}
       moves={moves}
-      planItems={planItems}
-      people={people}
+      planBudgets={planBudgets}
       buckets={buckets.buckets}
       currencies={currencies}
       mainCurrency={mainCurrency}

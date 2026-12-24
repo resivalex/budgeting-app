@@ -3,7 +3,7 @@ import dayjs from 'dayjs'
 import Select from 'react-select'
 import { v4 as uuidv4 } from 'uuid'
 import { BucketDTO, MoveDTO, PlanItemDTO } from '@/types'
-import { BudgetResult, DEFAULT_BUCKET_ID, EnvelopeMonth, MonthSpending } from '@/domain'
+import { BudgetResult, DEFAULT_BUCKET_ID, EnvelopeMonth, MonthSpending, PlanBudget } from '@/domain'
 import type { CurrencyWeight } from '@/hooks/useBudgetsDomain'
 import type { MonthCalendar } from '@/utils/month-calendar'
 import { convertCurrencyCodeToSymbol, formatFinancialAmount } from '@/utils'
@@ -15,8 +15,7 @@ interface Props {
   budgets: BudgetResult[] // ОБЩИЙ first, Другое last
   spending: MonthSpending | null // null: no rates for the month yet
   moves: MoveDTO[]
-  planItems: PlanItemDTO[]
-  people: string[]
+  planBudgets: PlanBudget[]
   buckets: BucketDTO[]
   currencies: string[]
   mainCurrency: string // the default currency of a new move
@@ -54,8 +53,7 @@ export default function Envelopes({
   budgets,
   spending,
   moves,
-  planItems,
-  people,
+  planBudgets,
   buckets,
   currencies,
   mainCurrency,
@@ -325,8 +323,7 @@ export default function Envelopes({
           onCurrencyChange={onCurrencyChange}
           onPlanChange={onPlanChange}
           onTransactionRemove={onTransactionRemove}
-          items={planItems.filter((i) => i.bucket === openId && i.month === month)}
-          people={people}
+          planBudget={planBudgets.find((b) => b.envelope.id === openId)}
           onItemsSave={onItemsSave}
         />
       )}

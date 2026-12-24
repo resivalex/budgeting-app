@@ -44,17 +44,31 @@ export function toggleBought(item: PlanItemDTO): PlanItemDTO {
 export const sortPlanItems = (items: PlanItemDTO[]) =>
   [...items].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
 
+export interface PlanGroup {
+  person: string
+  items: PlanItemDTO[]
+  sum: number | null // counted like `listed`. null: one person has it all, or there is no rate
+}
+
 // In the order of the setting, then those who are not in it any more.
-export function groupByPerson(items: PlanItemDTO[], people: string[]): [string, PlanItemDTO[]][] {
+export function groupByPerson(
+  items: PlanItemDTO[],
+  people: string[],
+  sumOf: (items: PlanItemDTO[]) => number | null = () => null,
+): PlanGroup[] {
   const groups = _.groupBy(sortPlanItems(items), 'person')
-  return _.union(people, Object.keys(groups))
-    .filter((person) => groups[person])
-    .map((person) => [person, groups[person]])
+  const present = _.union(people, Object.keys(groups)).filter((person) => groups[person])
+  return present.map((person) => ({
+    person,
+    items: groups[person],
+    sum: present.length > 1 ? sumOf(groups[person]) : null,
+  }))
 }
 
 export interface PlanBudget {
   envelope: EnvelopeMonth
   items: PlanItemDTO[]
+  groups: PlanGroup[] // the same items
   currency: string // of the plan
   // The sum of the items; of a piggy bank, only of those not bought yet: the money for the rest is gone.
   // null: there is no rate for some of them
@@ -72,6 +86,7 @@ export function buildPlanBudgets(
   spendingLimits: SpendingLimitsDTO,
   currencyConfigs: CurrencyConfigsDTO,
   month: string,
+  people: string[],
 ): PlanBudget[] {
   const rates = CurrencyRatesDomain.buildMonthRates(currencyConfigs, month)
   const convert = (amount: number, from: string, to: string): number | null => {
@@ -85,7 +100,7 @@ export function buildPlanBudgets(
   )
 
   return envelopes.filter(isPlannable).map((e) => {
-    const own = sortPlanItems(byBucket[e.id] ?? [])
+    const own = byBucket[e.id] ?? []
     const monthLimits = spendingLimits.limits.find((l) => l.bucketId === e.id)?.monthLimits ?? []
     const latest = _.maxBy(
       monthLimits.filter((m) => m.date <= month),
@@ -94,15 +109,19 @@ export function buildPlanBudgets(
     const previous = monthLimits.find((m) => m.date === shiftMonth(month, -1))
     const currency = latest?.currency ?? e.currency
 
-    const amounts = own
-      .filter((i) => !e.isTopUp || !i.bought)
-      .map((i) => convert(parseFloat(i.amount), i.currency, currency))
-    const listed = amounts.includes(null) ? null : Math.round(_.sum(amounts))
+    const sumOf = (some: PlanItemDTO[]) => {
+      const amounts = some
+        .filter((i) => !e.isTopUp || !i.bought)
+        .map((i) => convert(parseFloat(i.amount), i.currency, currency))
+      return amounts.includes(null) ? null : Math.round(_.sum(amounts))
+    }
+    const listed = sumOf(own)
     const isUsed = own.length > 0 || previous !== undefined || e.plan !== null
     const added = e.plan?.amount ?? (previous?.topUp ? previous.amount : 0)
     return {
       envelope: e,
       items: own,
+      groups: groupByPerson(own, people, sumOf),
       currency,
       listed,
       balance: convert(e.available, e.currency, currency),

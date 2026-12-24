@@ -24,5 +24,5 @@ export {
   sortPlanItems,
   toggleBought,
 } from './PlanList'
-export type { PlanBudget } from './PlanList'
+export type { PlanBudget, PlanGroup } from './PlanList'
 export { DEFAULT_BUCKET_ID } from './BucketPostings'
