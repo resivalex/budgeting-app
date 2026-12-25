@@ -17,6 +17,18 @@ export interface PartRow {
   isDimmed?: boolean
 }
 
+// Lower contrast over white looks like a light grey layer on top: paper, text and amounts all turn grey.
+const dim = (isDimmed?: boolean) =>
+  isDimmed
+    ? {
+        background: '#fff',
+        filter: 'grayscale(1) contrast(0.6) brightness(1.13)',
+        margin: '0 -8px',
+        padding: '0 8px 4px',
+        borderRadius: 4,
+      }
+    : {}
+
 interface Props {
   category: string
   payee: string
@@ -55,7 +67,6 @@ export default function TransactionContent({
   const internalAccount = type === 'income' ? accountTo : accountFrom
   // With reallocations the budget, category and comment of an expense/income belong to its main part row.
   const isSplit = parts.length > 0 && (type === 'income' || type === 'expense')
-  const dim = (isDimmed?: boolean) => (isDimmed ? { opacity: 0.5 } : {})
   const currencySymbol = convertCurrencyCodeToSymbol(currency)
 
   return (

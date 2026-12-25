@@ -34,5 +34,5 @@ The one place for planning: how much an envelope should have this month, how muc
 - There is no separate list of moves: they are in the windows, titled by the other side («Из Кошелька»), in the wallet's window in the order of cards.
 - A card opens a window with «Операции» (one feed of purchases, income and transfers by day; moves last, under «Начало месяца»), «План» (the mode, original amount, adjustments in order, the items of the [plan list](../PlanList/PRD.md) with their ticks) and «О конверте» (currency or accounts, categories).
 - A purchase of this budget paid from another envelope is dimmed: it counts as spent in the budget and leaves the balance alone.
-- In a split purchase the parts of other budgets and the total are dimmed. «ОБЩИЙ» and «Другое» dim nothing.
+- In a split purchase the parts of other budgets and the total are under a grey layer. «ОБЩИЙ» and «Другое» dim nothing.
 - Days are cut by the time zone of the month, not of the phone.
