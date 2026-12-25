@@ -17,12 +17,12 @@ export interface PartRow {
   isDimmed?: boolean
 }
 
-// Lower contrast over white looks like a light grey layer on top: paper, text and amounts all turn grey.
+// contrast(k) equals a mid-grey layer of opacity 1 - k on top: colors stay, just under grey.
 const dim = (isDimmed?: boolean) =>
   isDimmed
     ? {
         background: '#fff',
-        filter: 'grayscale(1) contrast(0.6) brightness(1.13)',
+        filter: 'contrast(0.75)',
         margin: '0 -8px',
         padding: '0 8px 4px',
         borderRadius: 4,

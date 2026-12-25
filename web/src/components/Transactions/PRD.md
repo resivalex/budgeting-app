@@ -22,8 +22,9 @@ Transaction list page where users browse, filter, and manage their financial rec
 - A collapsible search panel lets users filter by account, payee, comment, category, and bucket.
 - Filter edits are staged locally; users explicitly commit them via an "Apply" button (which also collapses the panel) or discard them via "Reset".
 - Filters support cross-language matching (English/Russian input).
+- The comment filter also looks at the comments of the parts of a split purchase.
 - Account filtering covers both sides of transfer transactions.
-- With a bucket or category filter, the parts of a split purchase that don't fit it are under a grey layer, and so is its total. A purchase paid from the chosen envelope as a whole stays as it is, and so does one with no part that fits both filters. The detail modal shows everything as usual.
+- With a bucket, category or comment filter, the parts of a split purchase that don't fit it are under a grey layer, and so is its total. A purchase paid from the chosen envelope as a whole stays as it is, and so does one with no part that fits all of them. The detail modal shows everything as usual.
 - Active filters appear as removable tags below the search bar; all filters can be cleared at once.
 
 ### Transaction Operations

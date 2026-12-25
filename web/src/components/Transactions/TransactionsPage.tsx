@@ -219,7 +219,11 @@ export default function TransactionsPage({
       >
         <TransactionsContainer
           transactions={transactions}
-          highlight={{ bucketId: filterBucketId, category: filterCategory }}
+          highlight={{
+            bucketId: filterBucketId,
+            category: filterCategory,
+            comment: filterComment,
+          }}
           onRemove={onRemove}
         />
       </div>

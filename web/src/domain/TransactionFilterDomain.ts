@@ -89,7 +89,9 @@ class TransactionFilterDomain {
       return true
     }
 
-    return matchesCrossLanguage(transaction.comment, filterComment)
+    return [transaction, ...(transaction.reallocations ?? [])].some((part) =>
+      matchesCrossLanguage(part.comment, filterComment),
+    )
   }
 }
 

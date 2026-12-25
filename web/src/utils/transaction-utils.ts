@@ -1,4 +1,5 @@
 import { TransactionDTO, ReallocationDTO } from '@/types'
+import { matchesCrossLanguage } from './en-ru-matching'
 
 export type TransactionType = 'income' | 'expense' | 'transfer'
 
@@ -57,6 +58,7 @@ export function describeReallocation(
 export interface PartFilter {
   bucketId?: string
   category?: string
+  comment?: string
 }
 
 // Which parts of a split expense or income the filter is not about: the main part first, then the reallocations.
@@ -66,15 +68,25 @@ export function getDimmedParts(transaction: TransactionDTO, filter: PartFilter):
   const reallocations = transaction.reallocations ?? []
   if (reallocations.length === 0 || type === 'transfer') return []
 
-  const { bucketId, category } = filter
+  const { bucketId, category, comment = '' } = filter
   const storage = getStorageBuckets(transaction)
   const isWhole = !bucketId || storage.from === bucketId || storage.to === bucketId
   const dimmed = [
-    { bucketId: deriveBucketId(transaction), category: transaction.category },
+    {
+      bucketId: deriveBucketId(transaction),
+      category: transaction.category,
+      comment: transaction.comment,
+    },
     ...reallocations.map((r) => ({
       bucketId: describeReallocation(transaction, r, type).bucketId,
       category: r.category,
+      comment: r.comment,
     })),
-  ].map((p) => (!isWhole && p.bucketId !== bucketId) || (!!category && p.category !== category))
+  ].map(
+    (p) =>
+      (!isWhole && p.bucketId !== bucketId) ||
+      (!!category && p.category !== category) ||
+      !matchesCrossLanguage(p.comment, comment),
+  )
   return dimmed.every(Boolean) ? dimmed.map(() => false) : dimmed
 }

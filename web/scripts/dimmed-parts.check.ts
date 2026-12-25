@@ -1,15 +1,16 @@
-// Self-check of getDimmedParts. Run in the web dev container:
+// Self-check of getDimmedParts and of the comment filter. Run in the web dev container:
 //
 //   docker exec budgeting_app__web__dev sh -c 'cd /app && npx esbuild scripts/dimmed-parts.check.ts --bundle --platform=node --log-level=warning --outfile=/tmp/check.cjs && node /tmp/check.cjs'
 import { deepStrictEqual } from 'assert'
 import { getDimmedParts } from '@/utils/transaction-utils'
+import TransactionFilterDomain from '@/domain/TransactionFilterDomain'
 
-const part = (bucket_from: string, bucket_to: string, category: string) => ({
+const part = (bucket_from: string, bucket_to: string, category: string, comment = '') => ({
   bucket_from,
   bucket_to,
   category,
   amount: '1.00',
-  comment: '',
+  comment,
 })
 const expense: any = {
   account_from: 'card',
@@ -17,8 +18,9 @@ const expense: any = {
   bucket_from: 'default',
   bucket_to: 'food',
   category: 'Shop',
+  comment: 'bread',
   amount: '10.00',
-  reallocations: [part('food', 'toys', 'Toy'), part('food', 'clothes', 'Shop')],
+  reallocations: [part('food', 'toys', 'Toy', 'робот'), part('food', 'clothes', 'Shop')],
 }
 const income: any = {
   ...expense,
@@ -53,4 +55,22 @@ deepStrictEqual(getDimmedParts(income, { bucketId: 'food' }), [false, true])
 // nothing to dim
 deepStrictEqual(getDimmedParts({ ...expense, reallocations: undefined }, { bucketId: 'x' }), [])
 deepStrictEqual(getDimmedParts({ ...expense, account_to: 'cash' }, { bucketId: 'toys' }), [])
+
+// the comment of any part is found, in either alphabet, and points at that part
+const found = (comment: string, transaction = expense) =>
+  new TransactionFilterDomain().filterTransactions([transaction], {
+    accountName: '',
+    payee: '',
+    comment,
+    category: '',
+    bucketId: '',
+  }).length === 1
+deepStrictEqual(
+  ['', 'bread', 'Робот', 'robot', 'car'].map((c) => found(c)),
+  [true, true, true, true, false],
+)
+deepStrictEqual(found('robot', { ...expense, reallocations: undefined }), false)
+deepStrictEqual(getDimmedParts(expense, { comment: 'robot' }), [true, false, true])
+deepStrictEqual(getDimmedParts(expense, { comment: 'bread' }), [false, true, true])
+deepStrictEqual(getDimmedParts(expense, { comment: 'robot', bucketId: 'food' }), none)
 console.log('ok')
