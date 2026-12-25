@@ -9,9 +9,9 @@ What to buy and pay for in a month, line by line. The sums of the list become th
 - **An item** belongs to one month and one budget: name, for whom, amount, who suggested the amount, comment, «каждый месяц», «куплено». Each item is its own record, so two people can edit the list at the same time.
 - **Names are data**: authors and people come from the setting `cfg:plan_list`, budgets from `cfg:buckets`. Without the setting there is no choice of an author or a person; everything else works.
 - **Author of the amount**: shown and changed only in the item's form, so it can't be switched by accident. A new item takes the first one in alphabetical order. Changing the amount doesn't change the author.
-- **A new month**: «Начать …» copies the items «каждый месяц» of the latest list. Every other item not bought in earlier months waits for a decision:
+- **A new month**: every item not bought in earlier months waits for a decision. An item «каждый месяц» is no different, except that it waits when it is bought too:
   - «Куплено»: the tick was forgotten;
-  - «Оставить»: goes to the new month;
+  - «Оставить»: goes to the new month; «Оставить все» does it for all of them, after a question;
   - «Отложить»: goes to «Отложенное», a wish with no month and no money;
   - «Убрать»: stays only in the history of its month.
 - An item keeps its key in every month, so two phones starting the same month make no duplicates.
@@ -26,7 +26,8 @@ What to buy and pay for in a month, line by line. The sums of the list become th
 ## Screen
 
 - Month picker: the next month, the current one, older ones that have items, and «Отложенное». Opens on the current month.
-- On top: the sum of the list, the plan and «Записать в план»; how many items wait for a decision, then «Начать …»; then the budgets.
+- On top: the sum of the list, the plan and «Записать в план»; how many items wait for a decision; then «Оставить все» and the budgets.
 - Inside a budget the items are grouped by the person they are for, in the order of `people` in `cfg:plan_list`: the same name for two people is not confused. When there are several people, each has the sum of their items in the currency of the budget. The same on the plan tab of an envelope; «Отложенное» is grouped too, without sums.
-- **A month being planned looks like a finished one**: items «каждый месяц» not copied yet and items waiting for a decision stand in their budgets under their people. They are pale and are not counted in the sums until they are in the month.
+- **A month being planned looks like a finished one**: items waiting for a decision stand in their budgets under their people. They are pale and are not counted in the sums until they are in the month. The form of such an item saves it to this month.
+- **An amount belongs to its month**: prices and tariffs change, so an item brings its last amount only as a start. Changing it leaves earlier months as they were, and the next month starts from the new one.
 - A tap on an item opens its form; another month chosen there moves the item.

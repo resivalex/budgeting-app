@@ -17,11 +17,11 @@ export {
   buildPlanBudgets,
   copyToMonth,
   decide,
-  getRepeating,
   getUndecided,
   groupByPerson,
   groupWithWaiting,
   isPlanOutdated,
+  planItemKey,
   sortPlanItems,
   toggleBought,
 } from './PlanList'

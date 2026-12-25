@@ -78,7 +78,7 @@ export default function PlanItemForm({
       <div className="modal-background" onClick={onClose}></div>
       <div className="modal-card p-2">
         <header className="modal-card-head p-3">
-          <p className="modal-card-title">{isNew ? 'Новая строка' : 'Строка списка'}</p>
+          <p className="modal-card-title">{item.name ? 'Строка списка' : 'Новая строка'}</p>
           <button className="delete" onClick={onClose} aria-label="close"></button>
         </header>
         <section className="modal-card-body p-3">

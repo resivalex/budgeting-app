@@ -6,7 +6,6 @@ import {
   buildPlanBudgets,
   copyToMonth,
   decide,
-  getRepeating,
   getUndecided,
   groupByPerson,
   groupWithWaiting,
@@ -37,24 +36,30 @@ const skipped = item('skipped', nov)
 const rent = item('rent', dec, { repeats: true, bought: true })
 const coat = item('coat', dec)
 const items = [skipped, rent, coat, item('done', dec, { bought: true }), item('wish', '')]
-equal(ids(getUndecided(items, jan)), [skipped._id, coat._id])
+// «every month» goes on when bought too, everything else only when not bought
+equal(ids(getUndecided(items, jan)), [skipped._id, rent._id, coat._id])
 equal(getUndecided([item('x', jan)], jan), [])
-equal(ids(getRepeating(items, jan)), [rent._id])
 const [kept, old] = decide(coat, 'kept', jan)
 equal(kept, { ...coat, _id: 'plan:2027-01-01:coat', month: jan })
 equal(old, { ...coat, next: 'kept' })
 equal(decide(coat, 'later', jan)[0], { ...coat, _id: 'plan:later:coat', month: '' })
+// a new price is only for the new month
+equal(decide(rent, 'kept', jan, { ...copyToMonth(rent, jan), amount: '120.00' }), [
+  { ...item('rent', jan), repeats: true, amount: '120.00' },
+  { ...rent, next: 'kept' },
+])
 equal(decide(coat, 'dropped', jan), [{ ...coat, next: 'dropped' }])
-// both the copy and the decision are saved; the month can't be started twice, and two phones make one record
+equal(decide(rent, 'later', jan)[0].repeats, undefined)
+// both the copy and the decision are saved; two phones make one record
 const save = (all: any[], changed: any[]) => [
   ...new Map([...all, ...changed].map((i) => [i._id, i])).values(),
 ]
-const start = getRepeating(items, jan).flatMap((i) => decide(i, 'kept', jan))
+const start = getUndecided(items, jan).flatMap((i) => decide(i, 'kept', jan))
 const once = save(items, start)
-equal(getRepeating(once, jan), [])
+equal(getUndecided(once, jan), [])
 equal(ids(save(once, start)), ids(once))
 equal(
-  once.find((i) => i.month === jan),
+  once.find((i) => i.name === 'rent' && i.month === jan),
   { ...item('rent', jan), repeats: true },
 )
 equal(copyToMonth(toggleBought(coat), dec), coat)

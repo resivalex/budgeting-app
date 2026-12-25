@@ -13,7 +13,7 @@ interface Props {
   currency: string // of the sums
   onToggle?: (item: PlanItemDTO) => void // absent: put-off items, there is nothing to tick
   onClick?: (item: PlanItemDTO) => void
-  waiting?: PlanItemDTO[] // not in this month yet: pale, can't be ticked or opened
+  waiting?: PlanItemDTO[] // not in this month yet: pale, can't be ticked
   renderDecision?: (item: PlanItemDTO) => ReactNode // under a waiting item
 }
 
@@ -51,7 +51,7 @@ export default function PlanItemRows({
                   item={item}
                   isPale={isWaiting || !!item.bought}
                   onToggle={!isWaiting && onToggle ? () => onToggle(item) : undefined}
-                  onClick={!isWaiting && onClick ? () => onClick(item) : undefined}
+                  onClick={onClick && (() => onClick(item))}
                 />
                 {isWaiting && renderDecision?.(item)}
               </div>

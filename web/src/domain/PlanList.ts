@@ -6,33 +6,34 @@ import { type EnvelopeMonth, isPlannable } from './EnvelopesDomain'
 
 export const planItemKey = (item: PlanItemDTO) => item._id.slice(item._id.lastIndexOf(':') + 1)
 
-// The key stays, so two phones that copy the same item make one record. month '': put off.
+// The key stays, so two phones that copy the same item make one record.
+// month '': put off, it belongs to no month, so it can't repeat.
 export function copyToMonth(item: PlanItemDTO, month: string): PlanItemDTO {
-  const { bought: _bought, next: _next, ...rest } = item
-  return { ...rest, _id: `plan:${month || 'later'}:${planItemKey(item)}`, month }
+  const { bought: _bought, next: _next, repeats, ...rest } = item
+  return {
+    ...rest,
+    ...(repeats && month ? { repeats } : {}),
+    _id: `plan:${month || 'later'}:${planItemKey(item)}`,
+    month,
+  }
 }
 
-// Items of the latest month before this one that go into every month and were not copied yet.
-export function getRepeating(items: PlanItemDTO[], month: string): PlanItemDTO[] {
-  const latest = _.max(items.map((i) => i.month).filter((m) => m && m < month))
-  return items.filter((i) => i.month === latest && i.repeats && !i.next)
-}
-
-// What was not bought in earlier months and waits for a decision.
+// What waits for a decision: not bought in earlier months, or «every month», which goes on even when bought.
 export function getUndecided(items: PlanItemDTO[], month: string): PlanItemDTO[] {
-  return items.filter((i) => i.month && i.month < month && !i.repeats && !i.bought && !i.next)
+  return items.filter((i) => i.month && i.month < month && (i.repeats || !i.bought) && !i.next)
 }
 
-// The records to save.
+// The records to save. `changed`: what goes on, if it was edited on the way, such as a new price.
 export function decide(
   item: PlanItemDTO,
   next: NonNullable<PlanItemDTO['next']>,
   month: string,
+  changed = item,
 ): PlanItemDTO[] {
   const decided = { ...item, next }
   if (next === 'dropped') return [decided]
   // the copy goes first: if saving stops halfway, the item still waits for a decision
-  return [copyToMonth(item, next === 'later' ? '' : month), decided]
+  return [copyToMonth(changed, next === 'later' ? '' : month), decided]
 }
 
 export function toggleBought(item: PlanItemDTO): PlanItemDTO {
