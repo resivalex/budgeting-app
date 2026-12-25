@@ -2,12 +2,15 @@ import { useState, useMemo } from 'react'
 import Transactions from './Transactions'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { TransactionDTO } from '@/types'
+import type { PartFilter } from '@/utils'
 
 export default function TransactionsContainer({
   transactions,
+  highlight,
   onRemove,
 }: {
   transactions: TransactionDTO[]
+  highlight?: PartFilter
   onRemove: (id: string) => Promise<void>
 }) {
   const location = useLocation()
@@ -32,6 +35,7 @@ export default function TransactionsContainer({
   return (
     <Transactions
       transactions={transactions}
+      highlight={highlight}
       focusedTransaction={focusedTransaction}
       scrollToTransactionId={scrollToTransactionId}
       onRemove={onRemove}

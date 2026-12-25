@@ -217,7 +217,11 @@ export default function TransactionsPage({
           overflow: 'auto',
         }}
       >
-        <TransactionsContainer transactions={transactions} onRemove={onRemove} />
+        <TransactionsContainer
+          transactions={transactions}
+          highlight={{ bucketId: filterBucketId, category: filterCategory }}
+          onRemove={onRemove}
+        />
       </div>
     </div>
   )

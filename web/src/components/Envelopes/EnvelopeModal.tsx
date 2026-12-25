@@ -218,6 +218,7 @@ function Operations({
             <div style={envelopeId && o.amount === 0 ? { opacity: 0.5 } : undefined}>
               <TransactionTile
                 t={o.transaction}
+                highlight={{ bucketId: envelopeId ?? undefined }}
                 onDimensionsChange={() => {}}
                 onLongPress={() => setFocused(o.transaction!)}
               />

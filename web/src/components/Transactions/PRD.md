@@ -23,6 +23,7 @@ Transaction list page where users browse, filter, and manage their financial rec
 - Filter edits are staged locally; users explicitly commit them via an "Apply" button (which also collapses the panel) or discard them via "Reset".
 - Filters support cross-language matching (English/Russian input).
 - Account filtering covers both sides of transfer transactions.
+- With a bucket or category filter, the parts of a split purchase that don't fit it are half-transparent, and so is its total. A purchase paid from the chosen envelope as a whole stays as it is, and so does one with no part that fits both filters. The detail modal shows everything as usual.
 - Active filters appear as removable tags below the search bar; all filters can be cleared at once.
 
 ### Transaction Operations

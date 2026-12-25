@@ -4,10 +4,12 @@ import { TransactionDTO } from '@/types'
 import { List, AutoSizer } from 'react-virtualized'
 import TransactionInfoModal from './TransactionInfoModal'
 import { convertToLocaleTime } from '@/utils'
+import type { PartFilter } from '@/utils'
 import dayjs from 'dayjs'
 
 interface Props {
   transactions: TransactionDTO[]
+  highlight?: PartFilter
   focusedTransaction?: TransactionDTO
   scrollToTransactionId?: string
   onRemove: (id: string) => Promise<void>
@@ -18,6 +20,7 @@ interface Props {
 
 export default function Transactions({
   transactions,
+  highlight,
   focusedTransaction,
   scrollToTransactionId,
   onRemove,
@@ -78,6 +81,7 @@ export default function Transactions({
         <TransactionTile
           key={index}
           t={transaction}
+          highlight={highlight}
           hasDateHeader={hasDateHeaderMap[transaction._id]}
           onDimensionsChange={(dimensions: any) => {
             setHeights((prevHeights: any) => {

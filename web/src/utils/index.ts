@@ -9,8 +9,9 @@ import {
   deriveBucketId,
   getMainPartAmount,
   describeReallocation,
+  getDimmedParts,
 } from './transaction-utils'
-export type { TransactionType } from './transaction-utils'
+export type { PartFilter, TransactionType } from './transaction-utils'
 
 export {
   convertToLocaleTime,
@@ -26,4 +27,5 @@ export {
   deriveBucketId,
   getMainPartAmount,
   describeReallocation,
+  getDimmedParts,
 }

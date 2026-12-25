@@ -53,3 +53,28 @@ export function describeReallocation(
     type === 'expense' ? [r.bucket_to, r.bucket_from] : [r.bucket_from, r.bucket_to]
   return { bucketId, insteadOf: other === main ? '' : other }
 }
+
+export interface PartFilter {
+  bucketId?: string
+  category?: string
+}
+
+// Which parts of a split expense or income the filter is not about: the main part first, then the reallocations.
+// All false when no part fits the whole filter: then there is nothing to point at.
+export function getDimmedParts(transaction: TransactionDTO, filter: PartFilter): boolean[] {
+  const type = deriveTransactionType(transaction)
+  const reallocations = transaction.reallocations ?? []
+  if (reallocations.length === 0 || type === 'transfer') return []
+
+  const { bucketId, category } = filter
+  const storage = getStorageBuckets(transaction)
+  const isWhole = !bucketId || storage.from === bucketId || storage.to === bucketId
+  const dimmed = [
+    { bucketId: deriveBucketId(transaction), category: transaction.category },
+    ...reallocations.map((r) => ({
+      bucketId: describeReallocation(transaction, r, type).bucketId,
+      category: r.category,
+    })),
+  ].map((p) => (!isWhole && p.bucketId !== bucketId) || (!!category && p.category !== category))
+  return dimmed.every(Boolean) ? dimmed.map(() => false) : dimmed
+}

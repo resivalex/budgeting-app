@@ -14,6 +14,7 @@ export interface PartRow {
   category: string
   comment: string
   amount: number
+  isDimmed?: boolean
 }
 
 interface Props {
@@ -54,6 +55,7 @@ export default function TransactionContent({
   const internalAccount = type === 'income' ? accountTo : accountFrom
   // With reallocations the budget, category and comment of an expense/income belong to its main part row.
   const isSplit = parts.length > 0 && (type === 'income' || type === 'expense')
+  const dim = (isDimmed?: boolean) => (isDimmed ? { opacity: 0.5 } : {})
   const currencySymbol = convertCurrencyCodeToSymbol(currency)
 
   return (
@@ -90,7 +92,8 @@ export default function TransactionContent({
               'has-text-success': type === 'income',
               'has-text-danger': type === 'expense',
             })}
-            style={{ whiteSpace: 'nowrap' }}
+            // the total is not the filtered amount once some parts are dimmed
+            style={{ whiteSpace: 'nowrap', ...dim(parts.some((p) => p.isDimmed)) }}
             onClick={toggleShowTime}
           >
             {type === 'expense' && '-'}
@@ -108,7 +111,7 @@ export default function TransactionContent({
         <div
           key={index}
           className="is-flex is-justify-content-space-between mt-1 pt-1"
-          style={{ borderTop: '1px solid #eee' }}
+          style={{ borderTop: '1px solid #eee', ...dim(part.isDimmed) }}
         >
           <div>
             <div className="is-size-7 has-text-weight-semibold">

@@ -7,12 +7,13 @@ import {
   getMainPartAmount,
   getStorageBuckets,
   describeReallocation,
+  getDimmedParts,
 } from '@/utils'
 import { useLongPress, LongPressDetectEvents } from 'use-long-press'
 import dayjs from 'dayjs'
 import ruLocale from 'dayjs/locale/ru'
 import { TransactionDTO } from '@/types'
-import { TransactionType } from '@/utils'
+import type { PartFilter, TransactionType } from '@/utils'
 import TransactionContent, { PartRow } from './TransactionContent'
 import { useAccountNameResolver, useBucketNameResolver } from '@/hooks'
 
@@ -24,6 +25,7 @@ interface Props {
   onDimensionsChange: any
   onLongPress: () => void
   footer?: ReactNode
+  highlight?: PartFilter // parts that don't fit it are dimmed
 }
 
 export default function TransactionTile({
@@ -32,6 +34,7 @@ export default function TransactionTile({
   onDimensionsChange,
   onLongPress,
   footer,
+  highlight = {},
 }: Props) {
   const resolveAccountName = useAccountNameResolver()
   const resolveBucketName = useBucketNameResolver()
@@ -60,7 +63,11 @@ export default function TransactionTile({
 
         const formattedDate = currentDate.format('D MMMM YYYY, dddd')
         const type = deriveTransactionType(t)
-        const parts = buildPartRows(t, type, resolveBucketName)
+        const dimmed = getDimmedParts(t, highlight)
+        const parts = buildPartRows(t, type, resolveBucketName).map((part, i) => ({
+          ...part,
+          isDimmed: dimmed[i],
+        }))
         return (
           <div ref={measureRef}>
             {hasDateHeader && (
