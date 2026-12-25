@@ -15,7 +15,7 @@ What to buy and pay for in a month, line by line. The sums of the list become th
   - «Отложить»: goes to «Отложенное», a wish with no month and no money;
   - «Убрать»: stays only in the history of its month.
 - An item keeps its key in every month, so two phones starting the same month make no duplicates.
-- **The list is not the plan until it is written.** When they differ, the budget shows both sums.
+- **The list is not the plan until it is written.** When they differ, the budget shows both sums. Before the month starts, a budget with no plan yet shows only its list.
   - A clean-slate budget: the plan is the sum of its items, bought ones too, rounded. No items: 0, if there was a plan this month or the month before.
   - A piggy bank: the added sum is typed by hand, by default the previous one. The sum of what is left to buy is shown next to what is in it.
 - **Writing**: before the month starts, all budgets at once. After that, one budget at a time, as an adjustment with a reason.
@@ -26,6 +26,7 @@ What to buy and pay for in a month, line by line. The sums of the list become th
 ## Screen
 
 - Month picker: the next month, the current one, older ones that have items, and «Отложенное». Opens on the current month.
-- On top: the sum of the list, the plan and «Записать в план»; then «Начать …» and the items waiting for a decision; then the budgets.
+- On top: the sum of the list, the plan and «Записать в план»; how many items wait for a decision, then «Начать …»; then the budgets.
 - Inside a budget the items are grouped by the person they are for, in the order of `people` in `cfg:plan_list`: the same name for two people is not confused. When there are several people, each has the sum of their items in the currency of the budget. The same on the plan tab of an envelope; «Отложенное» is grouped too, without sums.
+- **A month being planned looks like a finished one**: items «каждый месяц» not copied yet and items waiting for a decision stand in their budgets under their people. They are pale and are not counted in the sums until they are in the month.
 - A tap on an item opens its form; another month chosen there moves the item.

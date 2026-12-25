@@ -9,6 +9,7 @@ import {
   getRepeating,
   getUndecided,
   groupByPerson,
+  groupWithWaiting,
   isPlanOutdated,
   sortPlanItems,
   toggleBought,
@@ -153,6 +154,19 @@ equal(
 equal(
   budgets[2].groups.map((g) => g.sum),
   [null],
+)
+// waiting items stand among the others, but are not in the sums
+equal(
+  groupWithWaiting(
+    budgets[0],
+    [item('more', dec, { person: 'P2' }), item('new', dec, { person: 'P3' })],
+    ['P1', 'P2'],
+  ).map((g) => [g.person, g.items.map((i) => i.name), g.sum]),
+  [
+    ['P1', ['two'], 5],
+    ['P2', ['more', 'one'], 100],
+    ['P3', ['new'], 0],
+  ],
 )
 const planned = (plan: number | null, isTopUp = false): any => ({ plan, envelope: { isTopUp } })
 equal(isPlanOutdated(planned(null), 0), true)

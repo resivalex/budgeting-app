@@ -1,3 +1,4 @@
+import { ReactNode } from 'react'
 import { PlanItemDTO } from '@/types'
 import { PlanGroup } from '@/domain'
 import { convertCurrencyCodeToSymbol, formatFinancialAmount } from '@/utils'
@@ -12,10 +13,19 @@ interface Props {
   currency: string // of the sums
   onToggle?: (item: PlanItemDTO) => void // absent: put-off items, there is nothing to tick
   onClick?: (item: PlanItemDTO) => void
+  waiting?: PlanItemDTO[] // not in this month yet: pale, can't be ticked or opened
+  renderDecision?: (item: PlanItemDTO) => ReactNode // under a waiting item
 }
 
 // The items of one budget, grouped by the person they are for.
-export default function PlanItemRows({ groups, currency, onToggle, onClick }: Props) {
+export default function PlanItemRows({
+  groups,
+  currency,
+  onToggle,
+  onClick,
+  waiting = [],
+  renderDecision,
+}: Props) {
   return (
     <>
       {groups.map(({ person, items, sum }) => (
@@ -29,15 +39,24 @@ export default function PlanItemRows({ groups, currency, onToggle, onClick }: Pr
               {sum !== null && <span>{money(sum, currency)}</span>}
             </div>
           )}
-          {items.map((item, n) => (
-            <Row
-              key={item._id}
-              item={item}
-              hasLine={!person || n > 0}
-              onToggle={onToggle && (() => onToggle(item))}
-              onClick={onClick && (() => onClick(item))}
-            />
-          ))}
+          {items.map((item, n) => {
+            const isWaiting = waiting.includes(item)
+            return (
+              <div
+                key={item._id}
+                className="py-2 px-2"
+                style={{ borderTop: !person || n > 0 ? '1px solid #f0f0f0' : undefined }}
+              >
+                <Row
+                  item={item}
+                  isPale={isWaiting || !!item.bought}
+                  onToggle={!isWaiting && onToggle ? () => onToggle(item) : undefined}
+                  onClick={!isWaiting && onClick ? () => onClick(item) : undefined}
+                />
+                {isWaiting && renderDecision?.(item)}
+              </div>
+            )
+          })}
         </div>
       ))}
     </>
@@ -46,21 +65,18 @@ export default function PlanItemRows({ groups, currency, onToggle, onClick }: Pr
 
 function Row({
   item,
-  hasLine,
+  isPale,
   onToggle,
   onClick,
 }: {
   item: PlanItemDTO
-  hasLine: boolean
+  isPale: boolean
   onToggle?: () => void
   onClick?: () => void
 }) {
   const details = [item.repeats && 'каждый месяц', item.comment].filter(Boolean)
   return (
-    <div
-      className="is-flex py-2 px-2"
-      style={{ borderTop: hasLine ? '1px solid #f0f0f0' : undefined }}
-    >
+    <div className="is-flex">
       {onToggle && (
         <label className="pr-3" style={{ flex: 'none' }}>
           <input
@@ -77,11 +93,11 @@ function Row({
         style={{ minWidth: 0 }}
         onClick={onClick}
       >
-        <div className={item.bought ? 'has-text-grey' : ''}>{item.name}</div>
+        <div className={isPale ? 'has-text-grey' : ''}>{item.name}</div>
         <div className="is-size-7 has-text-grey">{details.join(' · ')}</div>
       </div>
       <div className="has-text-right pl-2" style={{ flex: 'none' }}>
-        <div className={item.bought ? 'has-text-grey' : ''}>{itemAmount(item)}</div>
+        <div className={isPale ? 'has-text-grey' : ''}>{itemAmount(item)}</div>
       </div>
     </div>
   )

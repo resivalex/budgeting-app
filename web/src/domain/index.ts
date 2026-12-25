@@ -20,6 +20,7 @@ export {
   getRepeating,
   getUndecided,
   groupByPerson,
+  groupWithWaiting,
   isPlanOutdated,
   sortPlanItems,
   toggleBought,

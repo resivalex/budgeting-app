@@ -69,6 +69,7 @@ export interface PlanBudget {
   envelope: EnvelopeMonth
   items: PlanItemDTO[]
   groups: PlanGroup[] // the same items
+  sumOf: (items: PlanItemDTO[]) => number | null // counts them like `listed`
   currency: string // of the plan
   // The sum of the items; of a piggy bank, only of those not bought yet: the money for the rest is gone.
   // null: there is no rate for some of them
@@ -122,6 +123,7 @@ export function buildPlanBudgets(
       envelope: e,
       items: own,
       groups: groupByPerson(own, people, sumOf),
+      sumOf,
       currency,
       listed,
       balance: convert(e.available, e.currency, currency),
@@ -129,6 +131,17 @@ export function buildPlanBudgets(
       target: !isUsed ? null : e.isTopUp ? added : listed,
     }
   })
+}
+
+// The month as it will look: items of earlier months stand in their places, but are not counted yet.
+export function groupWithWaiting(
+  { items, sumOf }: PlanBudget,
+  waiting: PlanItemDTO[],
+  people: string[],
+): PlanGroup[] {
+  return groupByPerson([...items, ...waiting], people, (some) =>
+    sumOf(some.filter((i) => !waiting.includes(i))),
+  )
 }
 
 // Sums of items are written rounded; an added sum may have cents.

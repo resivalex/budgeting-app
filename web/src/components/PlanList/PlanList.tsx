@@ -10,16 +10,16 @@ import {
   getRepeating,
   getUndecided,
   groupByPerson,
+  groupWithWaiting,
   isPlanOutdated,
   PlanBudget,
   PlanGroup,
   PlanUpdate,
-  sortPlanItems,
   toggleBought,
 } from '@/domain'
 import { shiftMonth } from '@/utils/month-calendar'
 import PlanItemForm from './PlanItemForm'
-import PlanItemRows, { itemAmount, money } from './PlanItemRows'
+import PlanItemRows, { money } from './PlanItemRows'
 
 interface Props {
   month: string // '' — put-off items
@@ -66,12 +66,12 @@ export default function PlanList({
 
   const isEditable = !isLater && !isPast
   const repeating = isEditable ? getRepeating(items, month) : []
-  // in the order of budgets
   const undecided = isEditable
-    ? budgets.flatMap((b) =>
-        sortPlanItems(getUndecided(items, month).filter((i) => i.bucket === b.envelope.id)),
-      )
+    ? getUndecided(items, month).filter((i) => budgets.some((b) => b.envelope.id === i.bucket))
     : []
+  // not in this month yet, shown where they will be
+  const waitingOf = (b: PlanBudget) =>
+    [...repeating, ...undecided].filter((i) => i.bucket === b.envelope.id)
 
   // null: not a number yet, there is nothing to write
   const targetOf = (b: PlanBudget) => {
@@ -82,7 +82,11 @@ export default function PlanList({
   }
   const outdated = isEditable ? budgets.filter((b) => isPlanOutdated(b, targetOf(b))) : []
   const shown = budgets.filter(
-    (b) => b.items.length > 0 || b.plan || (b.envelope.isTopUp && b.target !== null),
+    (b) =>
+      b.items.length > 0 ||
+      waitingOf(b).length > 0 ||
+      b.plan ||
+      (b.envelope.isTopUp && b.target !== null),
   )
 
   const mainCurrency = currencyConfigs.monthCurrencyConfigs.reduce(
@@ -142,12 +146,43 @@ export default function PlanList({
     await onItemsSave([saved], saved._id === editing!._id ? [] : [editing!._id])
   }
 
-  const renderItems = (groups: PlanGroup[], currency = '') => (
+  const renderDecision = (item: PlanItemDTO) =>
+    undecided.includes(item) && (
+      <div className="is-flex mt-2" style={{ gap: 6 }}>
+        <button
+          className="button is-small px-2"
+          disabled={isSaving}
+          onClick={() => run(() => onItemsSave([toggleBought(item)]))}
+        >
+          Куплено
+        </button>
+        {(
+          [
+            ['kept', 'Оставить'],
+            ['later', 'Отложить'],
+            ['dropped', 'Убрать'],
+          ] as const
+        ).map(([next, label]) => (
+          <button
+            key={next}
+            className="button is-small px-2"
+            disabled={isSaving}
+            onClick={() => run(() => onItemsSave(decide(item, next, month)))}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+    )
+
+  const renderItems = (groups: PlanGroup[], currency = '', waiting: PlanItemDTO[] = []) => (
     <PlanItemRows
       groups={groups}
       currency={currency}
       onToggle={isLater ? undefined : (item) => void onItemsSave([toggleBought(item)])}
       onClick={setEditing}
+      waiting={waiting}
+      renderDecision={renderDecision}
     />
   )
 
@@ -190,6 +225,12 @@ export default function PlanList({
                 )}
               </span>
             </div>
+            {undecided.length > 0 && (
+              <div className="is-flex is-justify-content-space-between has-text-grey">
+                <span>Осталось решить</span>
+                <span>{undecided.length}</span>
+              </div>
+            )}
             {month > currentMonth && outdated.length > 0 && (
               <button
                 className="button is-small is-info mt-2"
@@ -216,56 +257,6 @@ export default function PlanList({
             >
               Начать {monthName}
             </button>
-          </div>
-        )}
-
-        {undecided.length > 0 && (
-          <div className="mt-4">
-            <div className="px-2 has-text-grey">Осталось с прошлых месяцев: {undecided.length}</div>
-            {undecided.map((item) => (
-              <div key={item._id} className="box my-2 py-2 px-3">
-                <div className="is-flex is-justify-content-space-between">
-                  <span>{item.name}</span>
-                  <span className="pl-2" style={{ whiteSpace: 'nowrap' }}>
-                    {itemAmount(item)}
-                  </span>
-                </div>
-                <div className="is-size-7 has-text-grey">
-                  {[
-                    budgets.find((b) => b.envelope.id === item.bucket)?.envelope.name,
-                    item.person,
-                    item.comment,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </div>
-                <div className="is-flex mt-2" style={{ gap: 6 }}>
-                  <button
-                    className="button is-small px-2"
-                    disabled={isSaving}
-                    onClick={() => run(() => onItemsSave([toggleBought(item)]))}
-                  >
-                    Куплено
-                  </button>
-                  {(
-                    [
-                      ['kept', 'Оставить'],
-                      ['later', 'Отложить'],
-                      ['dropped', 'Убрать'],
-                    ] as const
-                  ).map(([next, label]) => (
-                    <button
-                      key={next}
-                      className="button is-small px-2"
-                      disabled={isSaving}
-                      onClick={() => run(() => onItemsSave(decide(item, next, month)))}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            ))}
           </div>
         )}
 
@@ -320,7 +311,7 @@ export default function PlanList({
                     />
                   </div>
                 )}
-                {outdated.includes(b) && (
+                {outdated.includes(b) && (b.plan !== null || month === currentMonth) && (
                   <Mismatch
                     text={`${b.envelope.isTopUp ? 'добавить' : 'по списку'} ${money(targetOf(b)!, b.currency)} · ${
                       b.plan === null ? 'плана нет' : `в плане ${money(b.plan, b.currency)}`
@@ -333,7 +324,13 @@ export default function PlanList({
                   />
                 )}
               </div>
-              <div className="px-1">{renderItems(b.groups, b.currency)}</div>
+              <div className="px-1">
+                {renderItems(
+                  groupWithWaiting(b, waitingOf(b), planList.people),
+                  b.currency,
+                  waitingOf(b),
+                )}
+              </div>
               {isEditable && (
                 <button
                   className="button is-small is-ghost"
