@@ -12,11 +12,12 @@ The one place for planning: how much an envelope should have this month, how muc
 - **Allocated** («Распределено на …»): the whole plan of clean-slate envelopes plus only the added sums of piggy banks. Everything else (the bar, «потрачено … из …») counts the leftover too.
 - **To transfer** = plan − balance at the month start − already transferred by plan this month. For «Добавить к остатку» the balance at the month start is left out. Negative: the excess goes back to the wallet. Ordinary moves and spending don't change it.
 - **Available** = month start + income + transfers and moves − spending. Only records move money; a plan by itself changes nothing. The card shows it in the plan's currency.
+- **New money** lowers no spending. It is put into a piggy bank and adds to what it keeps, or into the wallet. To spend it this month, raise the plan and transfer. Refunds lower the spending of their budget.
 - **Wallet** = money on the accounts no envelope is bound to, minus the other envelopes, at the rates of the month on the screen. It always matches the accounts; what the change of rates did is the line «Курсовая разница».
 - **Spent**: see [Domain PRD](../../domain/PRD.md). The card shows it in the plan's currency.
 - **Where the spending came from** («Потрачено за …»), one month only, nothing is compared with other months:
   - «Из плана»: spending within the plans of the month. The total is the same as «Распределено»: clean-slate plans plus the sums added to piggy banks. Something not bought earlier and added to this month's plan is ordinary planned spending.
-  - «Из кубышек»: spending from what piggy banks kept from earlier months or got by ordinary moves. The sum added this month is spent first and counts as the plan.
+  - «Из кубышек»: spending from what piggy banks kept from earlier months or got by ordinary moves and as new money. The sum added this month is spent first and counts as the plan.
   - «Сверх плана»: overspending of each budget on its own, so what one budget saves never hides it. Includes an overspent piggy bank and spending of a budget with no plan.
   - Envelopes bound to accounts are left out: they are money, not a month's spending.
 - **Plan changes**: free before the month starts. From the 1st every edit is an adjustment with a required reason, in the same currency and mode; the original amount stays visible. Past months are read-only.

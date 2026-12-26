@@ -1,6 +1,7 @@
 import { FC, useState, Ref, useCallback } from 'react'
 import { convertCurrencyCodeToSymbol, formatFinancialAmount, TransactionType } from '@/utils'
 import { ColoredAccountDetailsDTO } from '@/types'
+import { DEFAULT_BUCKET_ID, type IncomeKind as Kind } from '@/domain'
 import {
   Type,
   Currency,
@@ -8,6 +9,7 @@ import {
   Account,
   Category,
   BudgetName,
+  IncomeKind,
   Payee,
   Comment,
   Datetime,
@@ -22,6 +24,7 @@ import FormLayout, {
   AccountStepProps,
   CategoryStepProps,
   BudgetNameStepProps,
+  IncomeKindStepProps,
   PayeeStepProps,
   AccountToStepProps,
   BucketFromStepProps,
@@ -65,11 +68,14 @@ function StepByStepTransactionForm({
   accountTo,
   bucketFrom,
   bucketTo,
+  incomeKind,
+  onIncomeKindChange,
   onAccountFromChange,
   onAccountToChange,
   onBucketFromChange,
   onBucketToChange,
   allBucketOptions,
+  partBucketOptions,
   sourceBucketOptions,
   canChooseSource,
   datetimeNote,
@@ -97,6 +103,7 @@ function StepByStepTransactionForm({
   accountTo: string
   bucketFrom: string
   bucketTo: string
+  incomeKind: Kind | ''
 
   accounts: ColoredAccountDetailsDTO[]
   categoryOptions: SelectOption[]
@@ -105,6 +112,7 @@ function StepByStepTransactionForm({
   payees: string[]
   comments: string[]
   allBucketOptions: SelectOption[]
+  partBucketOptions: SelectOption[]
   sourceBucketOptions: SelectOption[] // envelopes that can pay for an expense
   canChooseSource: boolean
   datetimeNote: string
@@ -112,6 +120,7 @@ function StepByStepTransactionForm({
   mainPartAmount: number | null
 
   onTypeChange: (type: TransactionType) => void
+  onIncomeKindChange: (kind: Kind) => void
   onCurrencyChange: (currency: string) => void
   onAmountChange: (amount: string) => void
   onCategoryChange: (category: string) => void
@@ -217,17 +226,32 @@ function StepByStepTransactionForm({
     )
   }
 
+  function IncomeKindStep({ onComplete }: IncomeKindStepProps) {
+    return <IncomeKind value={incomeKind} onChange={onIncomeKindChange} onComplete={onComplete} />
+  }
+
   function BudgetNameStep({ isExpanded, onExpand, onComplete, onCollapse }: BudgetNameStepProps) {
+    const isRefund = type === 'income' && incomeKind === 'refund'
+    const isNewMoney = type === 'income' && incomeKind === 'new'
     return (
-      <BudgetName
-        budgetName={type === 'income' ? bucketFrom : bucketTo}
-        budgetNameOptions={budgetNameOptions}
-        onBudgetNameChange={type === 'income' ? onBucketFromChange : onBucketToChange}
-        isExpanded={isExpanded}
-        onExpand={onExpand}
-        onComplete={onComplete}
-        onCollapse={onCollapse}
-      />
+      <>
+        <BudgetName
+          // a refund without a budget yet
+          budgetName={!isRefund ? bucketTo : bucketFrom === DEFAULT_BUCKET_ID ? '' : bucketFrom}
+          budgetNameOptions={budgetNameOptions}
+          onBudgetNameChange={isRefund ? onBucketFromChange : onBucketToChange}
+          isExpanded={isExpanded}
+          onExpand={onExpand}
+          onComplete={onComplete}
+          onCollapse={onCollapse}
+          label={isNewMoney ? 'Куда положить' : undefined}
+        />
+        {isNewMoney && bucketTo === DEFAULT_BUCKET_ID && (
+          <p className="is-size-7 has-text-grey mb-3">
+            Чтобы потратить в этом месяце, увеличьте план бюджета
+          </p>
+        )}
+      </>
     )
   }
 
@@ -331,6 +355,7 @@ function StepByStepTransactionForm({
   return (
     <FormLayout
       type={type}
+      incomeKind={incomeKind}
       bucketFrom={bucketFrom}
       bucketTo={bucketTo}
       canChooseSource={canChooseSource}
@@ -339,6 +364,7 @@ function StepByStepTransactionForm({
       TypeStep={TypeStep}
       AccountStep={AccountStep}
       CategoryStep={CategoryStep}
+      IncomeKindStep={IncomeKindStep}
       BudgetNameStep={BudgetNameStep}
       PayeeStep={PayeeStep}
       AccountToStep={AccountToStep}
@@ -353,7 +379,7 @@ function StepByStepTransactionForm({
             parts={parts}
             mainPartAmount={mainPartAmount}
             currency={currency}
-            allBucketOptions={allBucketOptions}
+            allBucketOptions={partBucketOptions}
             orderBucketOptions={orderBucketOptions}
             orderCategoryOptions={orderCategoryOptions}
             getComments={getComments}

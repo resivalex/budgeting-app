@@ -4,7 +4,7 @@ import BudgetName from './BudgetName'
 import Category from './Category'
 import Comment from './Comment'
 
-// '' in from/to stands for the transaction's main budget (expense: from, income: to).
+// '' on the main side stands for the transaction's main budget (expense: from, income: to).
 export interface PartDraft {
   from: string
   to: string

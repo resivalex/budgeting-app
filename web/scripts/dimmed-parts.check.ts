@@ -52,6 +52,10 @@ deepStrictEqual(getDimmedParts(paid, { bucketId: 'trip', category: 'Toy' }), [tr
 
 deepStrictEqual(getDimmedParts(income, { bucketId: 'toys' }), [true, false])
 deepStrictEqual(getDimmedParts(income, { bucketId: 'food' }), [false, true])
+// new money put into an envelope: its main part is not the whole income
+const gift = { ...income, bucket_from: 'default', bucket_to: 'food' }
+deepStrictEqual(getDimmedParts(gift, { bucketId: 'toys' }), [true, false])
+deepStrictEqual(getDimmedParts(gift, { bucketId: 'food' }), [false, true])
 // nothing to dim
 deepStrictEqual(getDimmedParts({ ...expense, reallocations: undefined }, { bucketId: 'x' }), [])
 deepStrictEqual(getDimmedParts({ ...expense, account_to: 'cash' }, { bucketId: 'toys' }), [])

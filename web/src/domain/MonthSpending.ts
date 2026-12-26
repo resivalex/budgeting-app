@@ -74,10 +74,10 @@ export function getMonthSpending(
     const planned = budget && e.plan ? e.plan.amount : 0
     const own = budget?.currency ?? e.currency
     const spent = budget?.spentAmount ?? convert(unplanned.get(e.id) ?? 0, currency, own)
-    // a jar has whatever was put into it, so ordinary moves count too
+    // a jar has whatever was put into it, so ordinary moves and new money count too
     const total =
       (budget?.amount ?? (isJar ? e.opening + e.planned : 0)) +
-      (isJar ? e.moved / (e.planRate ?? 1) : 0)
+      (isJar ? (e.moved + e.income) / (e.planRate ?? 1) : 0)
 
     const available = Math.max(total, 0)
     // an old debt of the piggy bank takes its part of the added sum

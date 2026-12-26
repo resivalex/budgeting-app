@@ -19,10 +19,13 @@ import { TransactionDTO } from '@/types'
 import {
   convertToLocaleTime,
   convertToUtcTime,
+  deriveBucketId,
   deriveTransactionType,
   getMainPartAmount,
+  isNewMoney,
   TransactionType,
 } from '@/utils'
+import { DEFAULT_BUCKET_ID, IncomeKind, isPiggyBank } from '@/domain'
 import StepByStepTransactionForm from './StepByStepTransactionForm'
 import { PartDraft } from './FormInputs'
 import { useNavigate, useParams } from 'react-router-dom'
@@ -53,6 +56,7 @@ export default function TransactionFormContainer({
   const [accountTo, setAccountTo] = useState('')
   const [bucketFrom, setBucketFrom] = useState('default')
   const [bucketTo, setBucketTo] = useState('default')
+  const [incomeKind, setIncomeKind] = useState<IncomeKind | ''>('') // chosen by hand in a new record
   const [parts, setParts] = useState<PartDraft[]>([])
 
   const {
@@ -91,10 +95,11 @@ export default function TransactionFormContainer({
     setAccountTo(t.account_to)
     setBucketFrom(t.bucket_from || 'default')
     setBucketTo(t.bucket_to || 'default')
+    setIncomeKind(txType !== 'income' ? '' : isNewMoney(t) ? 'new' : 'refund')
     setPayee(t.counterparty)
 
     // The main budget side of a part is kept as '' so it follows a later change of the main budget.
-    const main = txType === 'expense' ? t.bucket_to : txType === 'income' ? t.bucket_from : null
+    const main = txType === 'transfer' ? null : deriveBucketId(t)
     setParts(
       (t.reallocations ?? []).map((r) => ({
         from: txType === 'expense' && r.bucket_from === main ? '' : r.bucket_from,
@@ -136,6 +141,7 @@ export default function TransactionFormContainer({
     setAccountTo('')
     setBucketFrom('default')
     setBucketTo('default')
+    setIncomeKind('')
     setParts([])
   }
 
@@ -210,6 +216,9 @@ export default function TransactionFormContainer({
     currency,
     accountFrom,
     accountTo,
+    incomeKind,
+    bucketFrom,
+    parts,
   })
 
   const handleSave = async () => {
@@ -271,8 +280,9 @@ export default function TransactionFormContainer({
     }
 
     // The budget and the storage bucket swap sides between expense and income.
+    // The envelope of new money is already where the budget of an expense is.
     if (
-      (oldType === 'income' && newType === 'expense') ||
+      (oldType === 'income' && newType === 'expense' && incomeKind !== 'new') ||
       (oldType === 'expense' && newType === 'income')
     ) {
       newBucketFrom = bucketTo
@@ -297,6 +307,7 @@ export default function TransactionFormContainer({
     setAccountTo(newAccountTo)
     setBucketFrom(newBucketFrom)
     setBucketTo(newBucketTo)
+    if (newType !== oldType) setIncomeKind('')
     setParts((current) =>
       current.map((p) => {
         // A part's own budget and its main-budget side swap places between expense and income.
@@ -315,6 +326,16 @@ export default function TransactionFormContainer({
     )
   }
 
+  // Refunds and new money go to different buckets, so all of them are chosen again.
+  const handleIncomeKindChange = (kind: IncomeKind) => {
+    if (kind === incomeKind) return
+    setIncomeKind(kind)
+    if (kind === 'refund' && incomeKind === '') return // an expense turned into its refund keeps the budget
+    setBucketFrom(DEFAULT_BUCKET_ID)
+    setBucketTo(DEFAULT_BUCKET_ID)
+    setParts((current) => current.map((p) => ({ ...p, from: '', to: '' })))
+  }
+
   const handleAmountChange = (amount: string) => setAmount(amount)
 
   const handlePayeeChange = (payee: string) => setPayee(payee)
@@ -328,7 +349,9 @@ export default function TransactionFormContainer({
 
   const handleCategoryChange = (category: string) => setCategory(category)
 
-  const activeBucket = type === 'income' ? bucketFrom : type === 'expense' ? bucketTo : 'default'
+  const isNewMoneyForm = type === 'income' && incomeKind === 'new'
+  const activeBucket =
+    type === 'expense' || isNewMoneyForm ? bucketTo : type === 'income' ? bucketFrom : 'default'
 
   // Categories of the bucket's spending limit first.
   const orderCategoryOptions = useCallback(
@@ -430,6 +453,23 @@ export default function TransactionFormContainer({
       ? `Учитывается в ${dayjs(budgetMonth).format('D MMMM').slice(2, -1)}е`
       : ''
 
+  // New money is put aside, not spent: into the wallet or a piggy bank. A bound account puts it into its envelope.
+  const newMoneyBucketOptions = buckets.buckets
+    .filter(
+      (b) =>
+        b.id === DEFAULT_BUCKET_ID ||
+        b.id === bucketTo ||
+        parts.some((p) => p.from === b.id || p.to === b.id) ||
+        b.accounts?.includes(accountTo) ||
+        isPiggyBank(spendingLimits, b.id, budgetMonth || calendar.currentMonth()),
+    )
+    .map((b) => ({ value: b.id, label: b.name }))
+  const budgetNameOptions = isNewMoneyForm
+    ? newMoneyBucketOptions
+    : type === 'income'
+      ? orderedBucketOptions.filter((o) => o.value !== DEFAULT_BUCKET_ID)
+      : orderedBucketOptions
+
   if (coloredAccounts.length === 0) {
     return null
   }
@@ -450,7 +490,10 @@ export default function TransactionFormContainer({
       accountTo={accountTo}
       bucketFrom={bucketFrom}
       bucketTo={bucketTo}
+      incomeKind={incomeKind}
+      onIncomeKindChange={handleIncomeKindChange}
       allBucketOptions={allBucketOptions}
+      partBucketOptions={isNewMoneyForm ? newMoneyBucketOptions : allBucketOptions}
       sourceBucketOptions={sourceBucketOptions}
       canChooseSource={canChooseSource}
       datetimeNote={datetimeNote}
@@ -461,7 +504,7 @@ export default function TransactionFormContainer({
       parts={parts}
       mainPartAmount={mainPartAmount}
       onPartsChange={setParts}
-      orderBucketOptions={orderBucketOptions}
+      orderBucketOptions={isNewMoneyForm ? () => newMoneyBucketOptions : orderBucketOptions}
       orderCategoryOptions={orderCategoryOptions}
       getComments={getComments}
       // Event handlers for basic transaction details
@@ -474,7 +517,7 @@ export default function TransactionFormContainer({
       // Dropdown options
       accounts={availableColoredAccounts}
       categoryOptions={orderedCategoryOptions}
-      budgetNameOptions={orderedBucketOptions}
+      budgetNameOptions={budgetNameOptions}
       currencies={availableCurrencies}
       payees={payees}
       comments={comments}

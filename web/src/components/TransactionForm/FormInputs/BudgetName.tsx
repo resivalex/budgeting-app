@@ -69,7 +69,7 @@ export default function BudgetName({
         <BudgetNameLabel className="is-size-7" $isExpanded={isExpanded}>
           {label}
         </BudgetNameLabel>
-        <SelectedBudgetName>{selectedOption?.label || budgetName}</SelectedBudgetName>
+        <SelectedBudgetName>{selectedOption?.label || budgetName || '(пусто)'}</SelectedBudgetName>
       </div>
     )
   }

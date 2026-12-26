@@ -8,6 +8,7 @@ import {
   TransactionDTO,
 } from '@/types'
 import { type MonthCalendar, shiftMonth } from '@/utils/month-calendar'
+import { isNewMoney } from '@/utils/transaction-utils'
 import { DEFAULT_BUCKET_ID, getBucketPostings } from './BucketPostings'
 import CurrencyRatesDomain from './CurrencyRatesDomain'
 
@@ -215,7 +216,7 @@ export interface EnvelopeOperation {
 export interface EnvelopeMonth extends EnvelopeInfo {
   // in the envelope currency: available = opening + income + planned + moved − spent + exchange
   opening: number
-  income: number
+  income: number // new money; what came to a budget as a refund lowers `spent`
   planned: number // transfers by plan
   moved: number // other moves and transfers between envelopes
   spent: number // expenses minus refunds
@@ -224,12 +225,25 @@ export interface EnvelopeMonth extends EnvelopeInfo {
   planRate: number | null // one unit of the plan's currency in the envelope's; null: no plan
   plan: MonthSpendingLimit | null
   planTotal: number | null // the plan with the leftover, in the plan's currency
-  isTopUp: boolean // the mode of the plan; with no plan, of the latest one before
+  isTopUp: boolean // see isPiggyBank
   allocated: number | null // what the plan takes from the month's money, in the wallet's currency
   categories: string[]
   toTransfer: number | null // plan − opening (a top-up: − 0) − planned; negative: the excess goes back to the wallet
   toTransferFromWallet: number | null // the same in the wallet's currency
   operations: EnvelopeOperation[] // newest first, moves (the start of the month) last, in the order of cards
+}
+
+// The mode of the month's plan; with no plan, of the latest one before.
+export function isPiggyBank(
+  spendingLimits: SpendingLimitsDTO,
+  bucketId: string,
+  month: string,
+): boolean {
+  const monthLimits = spendingLimits.limits.find((l) => l.bucketId === bucketId)?.monthLimits ?? []
+  const latest = monthLimits
+    .filter((m) => m.date <= month)
+    .reduce<MonthSpendingLimit | null>((a, b) => (a && a.date > b.date ? a : b), null)
+  return latest?.topUp ?? false
 }
 
 // One month of every envelope, cfg:buckets order.
@@ -238,11 +252,6 @@ export function buildEnvelopeMonth(params: EnvelopesParams, month: string): Enve
   const envelopes = infos.map((info): EnvelopeMonth => {
     const limit = params.spendingLimits.limits.find((l) => l.bucketId === info.id)
     const plan = limit?.monthLimits.find((m) => m.date === month) ?? null
-    const earlier = (limit?.monthLimits ?? []).filter((m) => m.date < month)
-    const latest = earlier.reduce<MonthSpendingLimit | null>(
-      (a, b) => (a && a.date > b.date ? a : b),
-      null,
-    )
     return {
       ...info,
       opening: 0,
@@ -255,7 +264,7 @@ export function buildEnvelopeMonth(params: EnvelopesParams, month: string): Enve
       planRate: null,
       plan,
       planTotal: null,
-      isTopUp: (plan ?? latest)?.topUp ?? false,
+      isTopUp: isPiggyBank(params.spendingLimits, info.id, month),
       allocated: null,
       categories: limit?.categories ?? [],
       toTransfer: null,
@@ -297,10 +306,10 @@ export function buildEnvelopeMonth(params: EnvelopesParams, month: string): Enve
       else e.moved += amount
     } else if (t!.account_from && t!.account_to) {
       e.moved += amount
-    } else if (t!.account_to && !isPlannable(e)) {
+    } else if (t!.account_to && (isNewMoney(t!) || !isPlannable(e))) {
       e.income += amount
     } else {
-      e.spent -= amount // an income of a budget is a refund
+      e.spent -= amount // an expense or a refund
     }
     addOperation(bucketId, amount, record)
   })

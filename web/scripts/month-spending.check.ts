@@ -24,6 +24,7 @@ const envelope = (id: string, extra = {}): any => ({
   opening: 0,
   planned: 0,
   moved: 0,
+  income: 0,
   planRate: 1,
   ...extra,
 })
@@ -55,6 +56,7 @@ const s = getMonthSpending(
     budget('freshJar', 30, 8), // less than the 20 added
     budget('emptyJar', -10, 7), // still in debt: all of it is over
     budget('movedJar', 10, 25), // 20 more were moved in
+    budget('giftedJar', 0, 12), // 40 of new money
     {
       ...budget('', 0, 0),
       transactions: [expense('noPlan', '3'), expense('wealth', '900'), expense('oldJar', '4')],
@@ -69,6 +71,7 @@ const s = getMonthSpending(
     envelope('freshJar', jar(20)),
     envelope('emptyJar', jar(10)),
     envelope('movedJar', { ...jar(10), moved: 20 }),
+    envelope('giftedJar', { ...jar(0), income: 40 }),
     envelope('noPlan', { planRate: null }),
     envelope('wealth', { planRate: null, accounts: ['broker'] }),
     envelope('oldJar', { planRate: null, isTopUp: true, opening: 6 }),
@@ -79,8 +82,8 @@ const s = getMonthSpending(
 )!
 
 deepStrictEqual([s.planTotal, s.fromPlan, s.planLeft], [205, 108, 87])
-deepStrictEqual([s.fromJars, s.jarsLeft], [34, 47])
-deepStrictEqual([s.over, s.spent], [40, 182])
+deepStrictEqual([s.fromJars, s.jarsLeft], [46, 75])
+deepStrictEqual([s.over, s.spent], [40, 194])
 deepStrictEqual(
   s.overItems.map((i) => [i.id, i.amount]),
   [
@@ -91,7 +94,7 @@ deepStrictEqual(
 )
 deepStrictEqual(
   [...s.envelopes].map(([id, e]) => `${id}:${e.group}`).join(' '),
-  'saved:plan overspent:over refunded:plan jar:jar freshJar:jar emptyJar:over movedJar:jar noPlan:over oldJar:jar idle:none',
+  'saved:plan overspent:over refunded:plan jar:jar freshJar:jar emptyJar:over movedJar:jar giftedJar:jar noPlan:over oldJar:jar idle:none',
 )
 deepStrictEqual(getMonthSpending([], [], rates, month), null)
 console.log('OK')

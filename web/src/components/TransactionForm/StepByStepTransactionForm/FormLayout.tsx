@@ -43,6 +43,10 @@ export interface BudgetNameStepProps {
   onCollapse: () => void
 }
 
+export interface IncomeKindStepProps {
+  onComplete: () => void
+}
+
 export interface PayeeStepProps {
   isExpanded: boolean
   onExpand: () => void
@@ -90,6 +94,7 @@ const currencyStep = 'currency'
 const amountStep = 'amount'
 const accountStep = 'account'
 const categoryStep = 'category'
+const incomeKindStep = 'incomeKind'
 const budgetNameStep = 'budgetName'
 const payeeStep = 'payee'
 const accountToStep = 'accountTo'
@@ -100,6 +105,7 @@ const datetimeStep = 'datetime'
 
 function FormLayout({
   type,
+  incomeKind,
   bucketFrom,
   bucketTo,
   canChooseSource,
@@ -108,6 +114,7 @@ function FormLayout({
   TypeStep,
   AccountStep,
   CategoryStep,
+  IncomeKindStep,
   BudgetNameStep,
   PayeeStep,
   AccountToStep,
@@ -119,6 +126,7 @@ function FormLayout({
   SaveButton,
 }: {
   type: TransactionType | ''
+  incomeKind: string
   bucketFrom: string
   bucketTo: string
   canChooseSource: boolean
@@ -127,6 +135,7 @@ function FormLayout({
   TypeStep: (props: TypeStepProps) => React.ReactNode
   AccountStep: (props: AccountStepProps) => React.ReactNode
   CategoryStep: (props: CategoryStepProps) => React.ReactNode
+  IncomeKindStep: (props: IncomeKindStepProps) => React.ReactNode
   BudgetNameStep: (props: BudgetNameStepProps) => React.ReactNode
   PayeeStep: (props: PayeeStepProps) => React.ReactNode
   AccountToStep: (props: AccountToStepProps) => React.ReactNode
@@ -143,7 +152,7 @@ function FormLayout({
 
   // The envelope a transfer takes from or puts into: a link while it is the wallet.
   // An expense is paid by the envelope of its budget unless another one is chosen here.
-  // An income goes where its budget says; old records that have an envelope still show it.
+  // A refund goes where its budget says; old records that have an envelope still show it.
   const storageBucket = (
     step: string,
     value: string,
@@ -222,7 +231,14 @@ function FormLayout({
       {AccountStep({
         isExpanded: currentStep === accountStep,
         onExpand: () => setCurrentStep(accountStep),
-        onComplete: () => setCurrentStep(type === 'transfer' ? accountToStep : budgetNameStep),
+        onComplete: () =>
+          setCurrentStep(
+            type === 'transfer'
+              ? accountToStep
+              : type === 'income'
+                ? incomeKindStep
+                : budgetNameStep,
+          ),
         onCollapse: collapseStep,
       })}
       {type === 'transfer' ? (
@@ -239,13 +255,16 @@ function FormLayout({
       ) : (
         <>
           {type === 'expense' && fromStorage()}
-          {type === 'income' && toStorage()}
-          {BudgetNameStep({
-            isExpanded: currentStep === budgetNameStep,
-            onExpand: () => setCurrentStep(budgetNameStep),
-            onComplete: () => setCurrentStep(categoryStep),
-            onCollapse: collapseStep,
-          })}
+          {type === 'income' && incomeKind === 'refund' && toStorage()}
+          {type === 'income' &&
+            IncomeKindStep({ onComplete: () => setCurrentStep(budgetNameStep) })}
+          {(type !== 'income' || incomeKind !== '') &&
+            BudgetNameStep({
+              isExpanded: currentStep === budgetNameStep,
+              onExpand: () => setCurrentStep(budgetNameStep),
+              onComplete: () => setCurrentStep(categoryStep),
+              onCollapse: collapseStep,
+            })}
           {CategoryStep({
             isExpanded: currentStep === categoryStep,
             onExpand: () => setCurrentStep(categoryStep),

@@ -12,6 +12,7 @@ Transaction list page where users browse, filter, and manage their financial rec
 - Each row adapts its layout by transaction type:
   - **Income / Expense**: header shows the bucket name (or category if no bucket), followed by the internal account name; counterparty (bold) and category appear smaller below.
   - **Transfer**: header shows source → destination account with an arrow.
+  - An income of a budget or a piggy bank is marked «возврат» or «новые деньги».
   - A non-default envelope («из конверта …», «в конверт …») is shown in grey below.
 - Color-coded amounts indicate income (green) or expense (red). Transfers have no color. Signs (+ / −) appear for income and expense only.
 - Tapping a row's time area reveals the exact time of the transaction.

@@ -353,7 +353,7 @@ function SpendingSummary({
       name: 'Из кубышек',
       color: JAR_COLOR,
       amount: s.fromJars,
-      note: `осталось ${sum(s.jarsLeft)} с прошлых месяцев`,
+      note: `осталось ${sum(s.jarsLeft)} накоплений`,
     },
     {
       name: 'Сверх плана',
@@ -493,7 +493,7 @@ function movement(e: EnvelopeMonth, rate: number, currency: string): string | nu
     ]
     return parts.filter(Boolean).join(' · ') || null
   }
-  const moved = (e.planned + e.moved) / rate
+  const moved = (e.planned + e.moved + (e.isTopUp ? e.income : 0)) / rate
   if (!isSeen(moved)) return null
   return `остаток ${formatFinancialAmount(e.opening / rate)} · ${e.isTopUp && moved > 0 ? 'добавлено' : 'переведено'} ${signed(moved)}`
 }

@@ -8,6 +8,7 @@ import {
   getStorageBuckets,
   describeReallocation,
   getDimmedParts,
+  isNewMoney,
 } from '@/utils'
 import { useLongPress, LongPressDetectEvents } from 'use-long-press'
 import dayjs from 'dayjs'
@@ -90,7 +91,9 @@ export default function TransactionTile({
                 })()}
                 accountFrom={resolveAccountName(t.account_from)}
                 accountTo={resolveAccountName(t.account_to)}
-                storage={describeStorage(t, resolveBucketName)}
+                storage={[describeIncome(t), describeStorage(t, resolveBucketName)]
+                  .filter(Boolean)
+                  .join(' · ')}
                 parts={parts}
               />
             </div>
@@ -100,6 +103,12 @@ export default function TransactionTile({
       }}
     </Measure>
   )
+}
+
+// '' for an income of the wallet: there is nothing to tell apart
+export function describeIncome(t: TransactionDTO) {
+  if (deriveTransactionType(t) !== 'income' || deriveBucketId(t) === 'default') return ''
+  return isNewMoney(t) ? 'новые деньги' : 'возврат'
 }
 
 export function describeStorage(t: TransactionDTO, resolveBucketName: (id: string) => string) {
@@ -131,7 +140,7 @@ export function buildPartRows(
   }
   return [
     {
-      label: resolveBucketName(type === 'expense' ? t.bucket_to : t.bucket_from),
+      label: resolveBucketName(deriveBucketId(t)),
       detail: '',
       category: t.category,
       comment: t.comment,

@@ -14,12 +14,24 @@ export function deriveAccount(transaction: TransactionDTO): string {
   return transaction.account_from || transaction.account_to
 }
 
+type BucketSides = Pick<TransactionDTO, 'bucket_from' | 'bucket_to'>
+
 // The budget of an expense or income: the bucket of the outside side.
-export function deriveBucketId(transaction: TransactionDTO): string {
-  const type = deriveTransactionType(transaction)
-  if (type === 'expense') return transaction.bucket_to
-  if (type === 'income') return transaction.bucket_from
+// New money names no budget there: its main bucket is the envelope it is put into.
+export function getMainBucketId(sides: BucketSides, type: TransactionType): string {
+  if (type === 'expense') return sides.bucket_to
+  if (type === 'income')
+    return sides.bucket_from === 'default' ? sides.bucket_to : sides.bucket_from
   return 'default'
+}
+
+export function deriveBucketId(transaction: TransactionDTO): string {
+  return getMainBucketId(transaction, deriveTransactionType(transaction))
+}
+
+// An income is either a refund to the budget it names (less is spent) or new money (nothing is spent less).
+export function isNewMoney(transaction: TransactionDTO): boolean {
+  return deriveTransactionType(transaction) === 'income' && transaction.bucket_from === 'default'
 }
 
 // Where the money is kept, when it is not the wallet: the bucket(s) of the own account side(s).
@@ -27,13 +39,13 @@ export function getStorageBuckets(transaction: TransactionDTO): { from: string; 
   const own = (account: string, bucket: string) => (account && bucket !== 'default' ? bucket : '')
   return {
     from: own(transaction.account_from, transaction.bucket_from),
-    to: own(transaction.account_to, transaction.bucket_to),
+    to: isNewMoney(transaction) ? '' : own(transaction.account_to, transaction.bucket_to),
   }
 }
 
-// Amount left on the main budget (expense: bucket_to, income: bucket_from) after reallocations.
+// Amount left on the main budget after reallocations.
 export function getMainPartAmount(transaction: TransactionDTO, type: TransactionType): number {
-  const main = type === 'expense' ? transaction.bucket_to : transaction.bucket_from
+  const main = getMainBucketId(transaction, type)
   return (transaction.reallocations ?? []).reduce((left, r) => {
     const amount = parseFloat(r.amount)
     const away = type === 'expense' ? r.bucket_from : r.bucket_to
@@ -49,7 +61,7 @@ export function describeReallocation(
   r: ReallocationDTO,
   type: TransactionType,
 ): { bucketId: string; insteadOf: string } {
-  const main = type === 'expense' ? transaction.bucket_to : transaction.bucket_from
+  const main = getMainBucketId(transaction, type)
   const [bucketId, other] =
     type === 'expense' ? [r.bucket_to, r.bucket_from] : [r.bucket_from, r.bucket_to]
   return { bucketId, insteadOf: other === main ? '' : other }

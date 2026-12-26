@@ -14,6 +14,11 @@ Each transaction's type is derived from its accounts alone. An empty account is 
 
 Both accounts are never empty: moving a budget without money is a `reallocations` part. On the outside side the bucket is the budget; on an own account side it is where the money is kept (`default` unless set).
 
+An income is one of two kinds:
+
+- **Refund**: `bucket_from` is the budget the money returns to.
+- **New money** (a gift, a sale, cashback): `bucket_from` is `default`, `bucket_to` is the envelope it is put into.
+
 ## Key Business Rules
 
 ### Synchronization
@@ -22,7 +27,7 @@ The app stays in sync with the remote backend while remaining fully usable offli
 
 ### Budget Spending Calculation
 
-Spent = expenses minus refunds. An expense counts on its `bucket_to`, an income reduces its `bucket_from`, a transfer spends nothing. `reallocations` parts split the amount between budgets. Unassigned transactions appear in a "Другое" (Other) group. Transactions in unsupported currencies are listed in the budget but excluded from amount totals.
+Spent = expenses minus refunds. An expense counts on its `bucket_to`, a refund reduces its `bucket_from`, new money and a transfer change nothing. `reallocations` parts split the amount between budgets. Unassigned transactions appear in a "Другое" (Other) group. Transactions in unsupported currencies are listed in the budget but excluded from amount totals.
 
 ### Envelopes
 

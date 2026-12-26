@@ -1,4 +1,5 @@
 import { TransactionDTO } from '@/types'
+import { isNewMoney } from '@/utils/transaction-utils'
 
 export const DEFAULT_BUCKET_ID = 'default'
 
@@ -9,8 +10,9 @@ export interface BucketPosting {
 }
 
 // What a record spends from budgets: an expense on bucket_to, an income (refund) back from bucket_from.
-// A transfer spends nothing. Which envelope pays is another matter: see getEnvelopeDeltas.
+// New money and a transfer spend nothing. Which envelope pays is another matter: see getEnvelopeDeltas.
 export function getBucketPostings(transaction: TransactionDTO): BucketPosting[] {
+  if (isNewMoney(transaction)) return []
   const amount = parseFloat(transaction.amount)
   const { currency } = transaction
 

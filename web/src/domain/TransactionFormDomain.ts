@@ -5,7 +5,12 @@ import {
   ColoredAccountDetailsDTO,
   SpendingLimitsDTO,
 } from '@/types'
-import { TransactionAggregator } from '@/services'
+import TransactionAggregator from '@/services/TransactionAggregator'
+import { getMainBucketId } from '@/utils/transaction-utils'
+import { DEFAULT_BUCKET_ID } from './BucketPostings'
+
+// A refund names its budget; new money is put into a piggy bank or left in the wallet.
+export type IncomeKind = 'refund' | 'new'
 
 interface CategoryOption {
   value: string
@@ -89,13 +94,19 @@ class TransactionFormDomain {
     currency: string
     accountFrom: string
     accountTo: string
+    incomeKind: IncomeKind | ''
+    bucketFrom: string
+    parts: { from: string }[]
   }): boolean {
     const { datetime, amount, category, type, currency, accountFrom, accountTo } = params
+    const { incomeKind, bucketFrom, parts } = params
 
     if (!datetime || !amount || !type || !currency) return false
 
     if (type === 'income') {
-      return !!(accountTo && category)
+      const hasBudget =
+        incomeKind === 'new' || (incomeKind === 'refund' && bucketFrom !== DEFAULT_BUCKET_ID)
+      return !!(accountTo && category) && hasBudget && parts.every((p) => p.from)
     }
     if (type === 'transfer') {
       return !!(accountFrom && accountTo)
@@ -123,16 +134,15 @@ class TransactionFormDomain {
     accountTo: string
     bucketFrom: string
     bucketTo: string
-    // '' in from/to stands for the main budget (expense: bucketTo, income: bucketFrom)
+    // '' in from/to stands for the main budget, see getMainBucketId
     parts: { from: string; to: string; amount: string; category: string; comment: string }[]
   }): TransactionDTO {
     const { type } = params
-    const main =
-      type === 'expense'
-        ? params.bucketTo || 'default'
-        : type === 'income'
-          ? params.bucketFrom || 'default'
-          : 'default'
+    const buckets = {
+      bucket_from: params.bucketFrom || DEFAULT_BUCKET_ID,
+      bucket_to: params.bucketTo || DEFAULT_BUCKET_ID,
+    }
+    const main = getMainBucketId(buckets, type)
     const reallocations: ReallocationDTO[] = params.parts.map((p) => ({
       bucket_from: p.from || main,
       bucket_to: p.to || main,
@@ -152,8 +162,7 @@ class TransactionFormDomain {
       currency: params.currency,
       counterparty: type === 'transfer' ? '' : params.payee,
       comment: params.comment,
-      bucket_from: params.bucketFrom || 'default',
-      bucket_to: params.bucketTo || 'default',
+      ...buckets,
       kind: 'transaction',
       ...withReallocations,
     }

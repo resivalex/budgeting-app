@@ -11,7 +11,7 @@ import { TransactionDTO } from '@/types'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faEdit, faTrash } from '@fortawesome/free-solid-svg-icons'
 import { useAccountNameResolver, useBucketNameResolver } from '@/hooks'
-import { buildPartRows, describeStorage } from './Transaction/TransactionTile'
+import { buildPartRows, describeIncome, describeStorage } from './Transaction/TransactionTile'
 
 interface Props {
   transaction: TransactionDTO
@@ -82,7 +82,8 @@ export default function TransactionInfoModal({ transaction, onClose, onRemove, o
             <strong>Категория:</strong> {category}
           </p>
           <p>
-            <strong>Тип:</strong> {translateType(type)}
+            <strong>Тип:</strong>{' '}
+            {[translateType(type), describeIncome(transaction)].filter(Boolean).join(', ')}
           </p>
           <p>
             <strong>Сумма:</strong> {formatFinancialAmount(parseFloat(amount), 2)}{' '}
