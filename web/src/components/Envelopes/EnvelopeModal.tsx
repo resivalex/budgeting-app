@@ -92,7 +92,7 @@ export default function EnvelopeModal(props: Props) {
           {section === 'operations' && (
             <>
               {envelope ? (
-                <Balance envelope={envelope} isPast={month < calendar.currentMonth()} />
+                <Balance envelope={envelope} />
               ) : (
                 budget && (
                   <Rows
@@ -147,10 +147,12 @@ function Rows({ rows }: { rows: [string, string][] }) {
 }
 
 // How the available amount adds up; zero lines are left out.
-function Balance({ envelope: e, isPast }: { envelope: EnvelopeMonth; isPast: boolean }) {
+function Balance({ envelope: e }: { envelope: EnvelopeMonth }) {
+  const isShort = isPlannable(e) && e.available <= -0.005
   const flows: [string, number][] = [
-    ['Поступления', e.income],
-    ['Переведено по плану', e.planned],
+    // on a bound account any income is just money that came
+    [e.accounts.length > 0 ? 'Поступления' : 'Новые деньги', e.income],
+    ['По плану', e.planned],
     ['Переносы', e.moved],
     ['Потрачено', -e.spent],
     ['Курсовая разница', e.exchange],
@@ -158,11 +160,14 @@ function Balance({ envelope: e, isPast }: { envelope: EnvelopeMonth; isPast: boo
   return (
     <Rows
       rows={[
-        ['На начало месяца', money(e.opening, e.currency)],
+        ['Было на начало месяца', money(e.opening, e.currency)],
         ...flows
           .filter(([, amount]) => Math.abs(amount) >= 0.005)
           .map(([label, amount]): [string, string] => [label, signed(amount, e.currency)]),
-        [isPast ? 'На конец месяца' : 'Доступно', money(e.available, e.currency)],
+        [
+          isShort ? 'Не хватает' : 'Осталось',
+          money(isShort ? -e.available : e.available, e.currency),
+        ],
       ]}
     />
   )

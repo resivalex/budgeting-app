@@ -3,7 +3,14 @@ import dayjs from 'dayjs'
 import Select from 'react-select'
 import { v4 as uuidv4 } from 'uuid'
 import { BucketDTO, MoveDTO, PlanItemDTO } from '@/types'
-import { BudgetResult, DEFAULT_BUCKET_ID, EnvelopeMonth, MonthSpending, PlanBudget } from '@/domain'
+import {
+  BudgetResult,
+  DEFAULT_BUCKET_ID,
+  EnvelopeMonth,
+  isPlannable,
+  MonthSpending,
+  PlanBudget,
+} from '@/domain'
 import type { CurrencyWeight } from '@/hooks/useBudgetsDomain'
 import type { MonthCalendar } from '@/utils/month-calendar'
 import { convertCurrencyCodeToSymbol, formatFinancialAmount } from '@/utils'
@@ -141,12 +148,14 @@ export default function Envelopes({
         color={e.color}
         left={e.available / rate}
         leftCurrency={currency}
+        hasLeftLabel={isPlannable(e)}
+        flows={e.isTopUp ? jarFlows(e, rate) : undefined}
         plan={budget ? (own?.total ?? budget.amount) : null}
         spent={budget?.spentAmount ?? e.spent}
         jarAmount={own?.fromJar}
         isUnplanned={!budget && own?.group === 'over'}
         currency={budget?.currency ?? e.currency}
-        movement={movement(e, rate, currency)}
+        movement={movement(e, currency, rate)}
         expectationRatio={expectationRatio}
         onClick={() => setOpenId(e.id)}
       >
@@ -417,6 +426,8 @@ function Card({
   color,
   left,
   leftCurrency,
+  hasLeftLabel = false,
+  flows,
   plan,
   spent,
   currency,
@@ -431,6 +442,8 @@ function Card({
   color: string
   left: number | null // null: no plan and no money of its own
   leftCurrency: string
+  hasLeftLabel?: boolean // the wallet and envelopes bound to accounts are just money
+  flows?: [label: string, amount: string][] // a piggy bank: they add up to `left`
   plan: number | null
   spent: number
   currency: string
@@ -449,12 +462,21 @@ function Card({
         <div className="is-flex-grow-1 py-2 px-2">
           <div className="is-flex is-justify-content-space-between">
             <span>{name}</span>
-            <span
-              className="has-text-weight-semibold"
-              style={isNegative ? { color: '#8f2626' } : undefined}
-            >
-              {left !== null && money(left, leftCurrency)}
-            </span>
+            {left !== null && (
+              <span>
+                {hasLeftLabel && (
+                  <span className="is-size-7 has-text-grey">
+                    {isNegative ? 'не хватает ' : 'осталось '}
+                  </span>
+                )}
+                <span
+                  className="has-text-weight-semibold"
+                  style={isNegative ? { color: '#8f2626' } : undefined}
+                >
+                  {money(hasLeftLabel && isNegative ? -left : left, leftCurrency)}
+                </span>
+              </span>
+            )}
           </div>
           {plan !== null && (
             <div className="py-1">
@@ -466,7 +488,17 @@ function Card({
               />
             </div>
           )}
-          {(plan !== null || Math.abs(spent) >= 0.5) && (
+          {flows && flows.length > 0 && (
+            <div className="is-flex is-justify-content-space-between">
+              {flows.map(([label, amount], i) => (
+                <div key={label} className={i === flows.length - 1 ? 'has-text-right' : ''}>
+                  <div className="is-size-7 has-text-grey">{label}</div>
+                  <div className="is-size-7">{amount}</div>
+                </div>
+              ))}
+            </div>
+          )}
+          {!flows && (plan !== null || Math.abs(spent) >= 0.5) && (
             <div className="is-size-7 has-text-grey">
               потрачено {money(spent, currency)}
               {plan !== null && ` из ${money(plan, currency)}`}
@@ -481,21 +513,35 @@ function Card({
   )
 }
 
-// Where the money of the month came from; null when nothing was moved.
-function movement(e: EnvelopeMonth, rate: number, currency: string): string | null {
-  const isSeen = (amount: number) => Math.abs(amount) >= 0.5
-  const signed = (amount: number) => `${amount > 0 ? '+' : ''}${formatFinancialAmount(amount)}`
-  if (e.id === DEFAULT_BUCKET_ID) {
-    const parts = [
+const isSeen = (amount: number) => Math.abs(amount) >= 0.5
+const signed = (amount: number) =>
+  `${amount >= 0.5 ? '+' : ''}${formatFinancialAmount(isSeen(amount) ? amount : 0)}`
+
+// was + came − spent = left; empty when the piggy bank is empty and untouched.
+// Spent is what left this envelope: a purchase paid from another one is only in its window.
+function jarFlows(e: EnvelopeMonth, rate: number): [string, string][] {
+  const [was, came, spent] = [e.opening, e.planned + e.moved + e.income, e.spent].map(
+    (amount) => amount / rate,
+  )
+  if (![was, came, spent].some(isSeen)) return []
+  return [
+    ['было', formatFinancialAmount(isSeen(was) ? was : 0)],
+    [came <= -0.5 ? 'ушло' : 'пришло', signed(came)],
+    ['потрачено', signed(-spent)],
+  ]
+}
+
+// Moves that the plan and the spending don't explain; null when there are none.
+function movement(e: EnvelopeMonth, currency: string, rate: number): string | null {
+  if (e.isTopUp) return null // see jarFlows
+  const parts = [
+    e.id === DEFAULT_BUCKET_ID &&
       isSeen(e.planned) &&
-        `${e.planned < 0 ? 'переведено в конверты' : 'возвращено из конвертов'} ${money(Math.abs(e.planned), currency)}`,
-      isSeen(e.moved) && `переносы ${signed(e.moved)} ${convertCurrencyCodeToSymbol(currency)}`,
-    ]
-    return parts.filter(Boolean).join(' · ') || null
-  }
-  const moved = (e.planned + e.moved + (e.isTopUp ? e.income : 0)) / rate
-  if (!isSeen(moved)) return null
-  return `остаток ${formatFinancialAmount(e.opening / rate)} · ${e.isTopUp && moved > 0 ? 'добавлено' : 'переведено'} ${signed(moved)}`
+      `${e.planned < 0 ? 'переведено в конверты' : 'возвращено из конвертов'} ${money(Math.abs(e.planned), currency)}`,
+    isSeen(e.moved / rate) &&
+      `переносы ${signed(e.moved / rate)} ${convertCurrencyCodeToSymbol(currency)}`,
+  ]
+  return parts.filter(Boolean).join(' · ') || null
 }
 
 // What to move so that the envelope starts the month with its plan.
