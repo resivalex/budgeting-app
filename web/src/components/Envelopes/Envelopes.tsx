@@ -14,7 +14,12 @@ import {
 import type { CurrencyWeight } from '@/hooks/useBudgetsDomain'
 import type { MonthCalendar } from '@/utils/month-calendar'
 import { convertCurrencyCodeToSymbol, formatFinancialAmount } from '@/utils'
-import BudgetProgressBar, { JAR_COLOR, OVER_COLOR, PLAN_COLOR } from './BudgetProgressBar'
+import BudgetProgressBar, {
+  JAR_COLOR,
+  OVER_COLOR,
+  PLAN_COLOR,
+  TodayMark,
+} from './BudgetProgressBar'
 import EnvelopeModal from './EnvelopeModal'
 
 interface Props {
@@ -156,7 +161,7 @@ export default function Envelopes({
         isUnplanned={!budget && own?.group === 'over'}
         currency={budget?.currency ?? e.currency}
         movement={movement(e, currency, rate)}
-        expectationRatio={expectationRatio}
+        expectationRatio={e.isTopUp ? null : expectationRatio}
         onClick={() => setOpenId(e.id)}
       >
         {pending.includes(e) && (
@@ -211,9 +216,14 @@ export default function Envelopes({
       </div>
       <div className="box py-0 px-2" style={{ flex: 1, overflow: 'scroll' }}>
         {spending && (
-          <SpendingSummary spending={spending} month={month} onClick={() => setOpenId(TOTAL)} />
+          <SpendingSummary
+            spending={spending}
+            month={month}
+            todayRatio={expectationRatio}
+            onClick={() => setOpenId(TOTAL)}
+          />
         )}
-        {planned.length > 0 && wallet && (
+        {!spending && planned.length > 0 && wallet && (
           <div className="pt-2 px-2 is-flex is-justify-content-space-between">
             <span>Распределено на {dayjs(month).format('MMMM')}</span>
             <span className="has-text-weight-semibold">
@@ -344,56 +354,71 @@ export default function Envelopes({
 function SpendingSummary({
   spending: s,
   month,
+  todayRatio,
   onClick,
 }: {
   spending: MonthSpending
   month: string
+  todayRatio: number | null
   onClick: () => void
 }) {
   const sum = (amount: number) => money(amount, s.currency)
   const parts = [
-    {
-      name: 'Из плана',
-      color: PLAN_COLOR,
-      amount: s.fromPlan,
-      note: `осталось ${sum(s.planLeft)} из ${sum(s.planTotal)}`,
-    },
-    {
-      name: 'Из кубышек',
-      color: JAR_COLOR,
-      amount: s.fromJars,
-      note: `осталось ${sum(s.jarsLeft)} накоплений`,
-    },
+    { name: 'В пределах плана', color: PLAN_COLOR, amount: s.fromPlan, note: '' },
     {
       name: 'Сверх плана',
       color: OVER_COLOR,
       amount: s.over,
       note: s.overItems.map((i) => `${i.name} ${sum(i.amount)}`).join(', '),
     },
+    {
+      name: 'Из накоплений',
+      color: JAR_COLOR,
+      amount: s.fromJars,
+      note: `осталось ${sum(s.jarsLeft)}`,
+    },
   ]
-  // the free part of the bar is what is left of the plan
-  const spentOnBar = parts.reduce((all, p) => all + Math.max(p.amount, 0), 0)
-  const whole = spentOnBar + s.planLeft
+  // The bar is the plan of the month; leftovers of piggy banks are not a part of it.
+  const onBar = parts.slice(0, 2)
+  const isExceeded = s.planFree <= -0.5
+  const whole = Math.max(
+    s.planTotal,
+    onBar.reduce((all, p) => all + Math.max(p.amount, 0), 0),
+  )
+  const hasMark = todayRatio !== null && !isExceeded && s.planTotal > 0
   return (
     <div className="box my-2 py-2 px-3 is-clickable" onClick={onClick}>
       <div className="is-flex is-justify-content-space-between is-align-items-baseline">
         <span>Потрачено за {dayjs(month).format('MMMM')}</span>
         <span className="is-size-5 has-text-weight-semibold">{sum(s.spent)}</span>
       </div>
-      <div
-        className="is-flex my-2"
-        style={{ height: 8, borderRadius: 4, overflow: 'hidden', backgroundColor: '#edf4ff' }}
-      >
-        {whole > 0 &&
-          parts.map((p) => (
-            <div
-              key={p.name}
-              style={{
-                width: `${(Math.max(p.amount, 0) / whole) * 100}%`,
-                backgroundColor: p.color,
-              }}
-            />
-          ))}
+      <div className="my-2" style={{ position: 'relative' }}>
+        <div
+          className="is-flex"
+          style={{ height: 8, borderRadius: 4, overflow: 'hidden', backgroundColor: '#edf4ff' }}
+        >
+          {whole > 0 &&
+            onBar.map((p) => (
+              <div
+                key={p.name}
+                style={{
+                  width: `${(Math.max(p.amount, 0) / whole) * 100}%`,
+                  backgroundColor: p.color,
+                }}
+              />
+            ))}
+        </div>
+        {hasMark && <TodayMark $left={todayRatio} />}
+      </div>
+      <div className="is-flex is-justify-content-space-between is-size-7 has-text-grey">
+        <span>
+          {!isSeen(s.planTotal)
+            ? 'планов нет'
+            : isExceeded
+              ? `план ${sum(s.planTotal)} превышен на ${sum(-s.planFree)}`
+              : `по плану свободно ${sum(s.planFree)} из ${sum(s.planTotal)}`}
+        </span>
+        {hasMark && <span>| сегодня</span>}
       </div>
       {parts.map((p) => (
         <div key={p.name} className="is-flex mt-1">
@@ -455,6 +480,7 @@ function Card({
   children?: ReactNode
 }) {
   const isNegative = left !== null && left <= -0.5
+  const hasBar = plan !== null && (isSeen(plan) || isSeen(spent)) // a zero plan with no spending says nothing
   return (
     <div className="box my-2 py-0 pr-2 pl-0 is-clickable" onClick={onClick}>
       <div className="is-flex">
@@ -478,10 +504,10 @@ function Card({
               </span>
             )}
           </div>
-          {plan !== null && (
+          {hasBar && (
             <div className="py-1">
               <BudgetProgressBar
-                totalAmount={plan}
+                totalAmount={plan!}
                 spentAmount={spent}
                 externalRatio={expectationRatio}
                 jarAmount={jarAmount}
@@ -498,10 +524,11 @@ function Card({
               ))}
             </div>
           )}
-          {!flows && (plan !== null || Math.abs(spent) >= 0.5) && (
+          {!flows && (hasBar || isSeen(spent)) && (
             <div className="is-size-7 has-text-grey">
-              потрачено {money(spent, currency)}
-              {plan !== null && ` из ${money(plan, currency)}`}
+              {spent <= -0.5
+                ? `возвраты больше трат на ${money(-spent, currency)}`
+                : `потрачено ${plan === null ? money(spent, currency) : `${formatFinancialAmount(spent)} из ${money(plan, currency)}`}`}
               {isUnplanned && ' · плана нет'}
             </div>
           )}

@@ -3,7 +3,7 @@ import styled from 'styled-components'
 interface Props {
   totalAmount: number
   spentAmount: number
-  externalRatio: number | null
+  externalRatio: number | null // how much of the month has passed; null: no mark
   jarAmount?: number // the part of the spending that came from the leftover of a piggy bank
 }
 
@@ -16,11 +16,6 @@ const ProgressBarContainer = styled.div`
   height: 4px;
   border-radius: 2px;
   overflow: hidden;
-`
-
-const ProfitBar = styled.div<{ width: number }>`
-  width: ${({ width }) => width * 100}%;
-  background-color: #4ec56d;
 `
 
 export const PLAN_COLOR = '#6097d9'
@@ -42,12 +37,14 @@ const RemainingBar = styled.div<{ width: number }>`
   background-color: #edf4ff;
 `
 
-const OverdraftBar = styled.div<{ width: number }>`
+// the gap is the end of the plan
+const OverdraftBar = styled.div<{ width: number; $hasGap: boolean }>`
+  margin-left: ${({ $hasGap }) => ($hasGap ? 3 : 0)}px;
   width: ${({ width }) => width * 100}%;
   background-color: ${OVER_COLOR};
 `
 
-const ExternalRatioBar = styled.div<{ $left: number }>`
+export const TodayMark = styled.div<{ $left: number }>`
   position: absolute;
   top: -4px;
   bottom: -4px;
@@ -63,40 +60,25 @@ export default function BudgetProgressBar({
   externalRatio,
   jarAmount = 0,
 }: Props) {
-  let profitRatio = 0
-  let remainingRatio = 0
-  let spentRatio = 0
-  let jarRatio = 0
-  let overdraftRatio = 0
-
-  // zero, or a leftover overspent by more than was added
-  if (totalAmount <= 0) {
-    if (spentAmount === totalAmount) {
-      remainingRatio = 1
-    } else if (spentAmount < totalAmount) {
-      profitRatio = 1
-    } else {
-      overdraftRatio = 1
-    }
-  } else {
-    const maxAmount = Math.max(totalAmount, spentAmount, totalAmount - spentAmount)
-    profitRatio = Math.max(-spentAmount / maxAmount, 0)
-    jarRatio = jarAmount / maxAmount
-    spentRatio = Math.min(spentAmount, totalAmount) / maxAmount - jarRatio
-    remainingRatio = Math.max((totalAmount - spentAmount) / maxAmount, 0)
-    overdraftRatio = Math.max((spentAmount - totalAmount) / maxAmount, 0)
-  }
+  const total = Math.max(totalAmount, 0)
+  const spent = Math.max(spentAmount, 0) // more refunds than spending: an empty bar
+  const over = Math.max(spent - total, 0)
+  // an old debt with nothing spent is overspending too
+  const whole = Math.max(total, spent) || 1
+  const isOver = over > 0 || totalAmount < 0
+  const jarRatio = Math.max(jarAmount, 0) / whole
+  const spentRatio = Math.min(spent, total) / whole - jarRatio
+  const overRatio = isOver ? 1 - total / whole : 0
 
   return (
     <ProgressBarWrapper>
       <ProgressBarContainer>
-        {profitRatio > 0 && <ProfitBar width={profitRatio} />}
         {spentRatio > 0 && <SpentBar width={spentRatio} />}
         {jarRatio > 0 && <JarBar width={jarRatio} />}
-        {remainingRatio > 0 && <RemainingBar width={remainingRatio} />}
-        {overdraftRatio > 0 && <OverdraftBar width={overdraftRatio} />}
+        {overRatio > 0 && <OverdraftBar width={overRatio} $hasGap={total > 0} />}
+        {!isOver && <RemainingBar width={1 - spent / whole} />}
       </ProgressBarContainer>
-      {externalRatio !== null && <ExternalRatioBar $left={externalRatio} />}
+      {externalRatio !== null && !isOver && <TodayMark $left={externalRatio} />}
     </ProgressBarWrapper>
   )
 }

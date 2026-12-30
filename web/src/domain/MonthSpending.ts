@@ -15,13 +15,13 @@ export interface EnvelopeSpending {
 }
 
 // Where the spending of a month came from, in the main currency of the month.
-// spent = fromPlan + fromJars + over; planTotal is the same sum as «Распределено»
+// spent = fromPlan + fromJars + over; planTotal is the plans of all envelopes
 export interface MonthSpending {
   currency: string
   spent: number
   planTotal: number
   fromPlan: number
-  planLeft: number
+  planFree: number // the plan minus all spending but fromJars; negative: the plan is exceeded
   fromJars: number
   jarsLeft: number
   over: number
@@ -60,7 +60,7 @@ export function getMonthSpending(
     spent: 0,
     planTotal: 0,
     fromPlan: 0,
-    planLeft: 0,
+    planFree: 0,
     fromJars: 0,
     jarsLeft: 0,
     over: 0,
@@ -92,7 +92,6 @@ export function getMonthSpending(
     result.over += over
     result.planTotal += convert(planned, own, currency)
     result.fromPlan += convert(fromPlan, own, currency)
-    result.planLeft += planLeft
     result.fromJars += convert(fromJar, own, currency)
     result.jarsLeft += jarLeft
     const isOver = over >= 0.5 // less than that is rounding
@@ -100,6 +99,7 @@ export function getMonthSpending(
     const group = isOver ? 'over' : isJar ? 'jar' : budget ? 'plan' : 'none'
     result.envelopes.set(e.id, { group, total, fromJar, left: planLeft + jarLeft })
   }
+  result.planFree = result.planTotal - result.fromPlan - result.over
   result.overItems.sort((a, b) => b.amount - a.amount)
   return result
 }

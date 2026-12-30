@@ -81,7 +81,7 @@ const s = getMonthSpending(
   month,
 )!
 
-deepStrictEqual([s.planTotal, s.fromPlan, s.planLeft], [205, 108, 87])
+deepStrictEqual([s.planTotal, s.fromPlan, s.planFree], [205, 108, 57])
 deepStrictEqual([s.fromJars, s.jarsLeft], [46, 75])
 deepStrictEqual([s.over, s.spent], [40, 194])
 deepStrictEqual(
