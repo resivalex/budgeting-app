@@ -4,7 +4,7 @@ interface Props {
   totalAmount: number
   spentAmount: number
   externalRatio: number | null // how much of the month has passed; null: no mark
-  jarAmount?: number // the part of the spending that came from the leftover of a piggy bank
+  color?: string
 }
 
 const ProgressBarWrapper = styled.div`
@@ -22,14 +22,9 @@ export const PLAN_COLOR = '#6097d9'
 export const JAR_COLOR = '#8f7fd6'
 export const OVER_COLOR = '#ff6741'
 
-const SpentBar = styled.div<{ width: number }>`
+const SpentBar = styled.div<{ width: number; $color: string }>`
   width: ${({ width }) => width * 100}%;
-  background-color: ${PLAN_COLOR};
-`
-
-const JarBar = styled.div<{ width: number }>`
-  width: ${({ width }) => width * 100}%;
-  background-color: ${JAR_COLOR};
+  background-color: ${({ $color }) => $color};
 `
 
 const RemainingBar = styled.div<{ width: number }>`
@@ -58,7 +53,7 @@ export default function BudgetProgressBar({
   totalAmount,
   spentAmount,
   externalRatio,
-  jarAmount = 0,
+  color = PLAN_COLOR,
 }: Props) {
   const total = Math.max(totalAmount, 0)
   const spent = Math.max(spentAmount, 0) // more refunds than spending: an empty bar
@@ -66,15 +61,13 @@ export default function BudgetProgressBar({
   // an old debt with nothing spent is overspending too
   const whole = Math.max(total, spent) || 1
   const isOver = over > 0 || totalAmount < 0
-  const jarRatio = Math.max(jarAmount, 0) / whole
-  const spentRatio = Math.min(spent, total) / whole - jarRatio
+  const spentRatio = Math.min(spent, total) / whole
   const overRatio = isOver ? 1 - total / whole : 0
 
   return (
     <ProgressBarWrapper>
       <ProgressBarContainer>
-        {spentRatio > 0 && <SpentBar width={spentRatio} />}
-        {jarRatio > 0 && <JarBar width={jarRatio} />}
+        {spentRatio > 0 && <SpentBar width={spentRatio} $color={color} />}
         {overRatio > 0 && <OverdraftBar width={overRatio} $hasGap={total > 0} />}
         {!isOver && <RemainingBar width={1 - spent / whole} />}
       </ProgressBarContainer>

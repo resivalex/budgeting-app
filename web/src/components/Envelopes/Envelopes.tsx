@@ -157,7 +157,7 @@ export default function Envelopes({
         flows={e.isTopUp ? jarFlows(e, rate) : undefined}
         plan={budget ? (own?.total ?? budget.amount) : null}
         spent={budget?.spentAmount ?? e.spent}
-        jarAmount={own?.fromJar}
+        barColor={e.isTopUp ? JAR_COLOR : PLAN_COLOR}
         isUnplanned={!budget && own?.group === 'over'}
         currency={budget?.currency ?? e.currency}
         movement={movement(e, currency, rate)}
@@ -364,32 +364,26 @@ function SpendingSummary({
 }) {
   const sum = (amount: number) => money(amount, s.currency)
   const parts = [
-    { name: 'В пределах плана', color: PLAN_COLOR, amount: s.fromPlan, note: '' },
+    { name: 'Траты в пределах плана', color: PLAN_COLOR, amount: s.fromPlan, note: '' },
+    { name: 'Отложено в кубышки', color: JAR_COLOR, amount: s.setAside, note: '' },
     {
       name: 'Сверх плана',
       color: OVER_COLOR,
       amount: s.over,
       note: s.overItems.map((i) => `${i.name} ${sum(i.amount)}`).join(', '),
     },
-    {
-      name: 'Из накоплений',
-      color: JAR_COLOR,
-      amount: s.fromJars,
-      note: `осталось ${sum(s.jarsLeft)}`,
-    },
   ]
-  // The bar is the plan of the month; leftovers of piggy banks are not a part of it.
-  const onBar = parts.slice(0, 2)
+  // The bar is the plan of the month.
   const isExceeded = s.planFree <= -0.5
   const whole = Math.max(
     s.planTotal,
-    onBar.reduce((all, p) => all + Math.max(p.amount, 0), 0),
+    parts.reduce((all, p) => all + Math.max(p.amount, 0), 0),
   )
   const hasMark = todayRatio !== null && !isExceeded && s.planTotal > 0
   return (
     <div className="box my-2 py-2 px-3 is-clickable" onClick={onClick}>
       <div className="is-flex is-justify-content-space-between is-align-items-baseline">
-        <span>Потрачено за {dayjs(month).format('MMMM')}</span>
+        <span>Израсходовано за {dayjs(month).format('MMMM')}</span>
         <span className="is-size-5 has-text-weight-semibold">{sum(s.spent)}</span>
       </div>
       <div className="my-2" style={{ position: 'relative' }}>
@@ -398,7 +392,7 @@ function SpendingSummary({
           style={{ height: 8, borderRadius: 4, overflow: 'hidden', backgroundColor: '#edf4ff' }}
         >
           {whole > 0 &&
-            onBar.map((p) => (
+            parts.map((p) => (
               <div
                 key={p.name}
                 style={{
@@ -442,6 +436,14 @@ function SpendingSummary({
           </div>
         </div>
       ))}
+      {(isSeen(s.jarsSpent) || isSeen(s.jarsLeft)) && (
+        <div
+          className="mt-2 pt-1 is-size-7 has-text-grey"
+          style={{ borderTop: '1px solid #ededed' }}
+        >
+          Отдельно: куплено из кубышек {sum(s.jarsSpent)}, осталось {sum(s.jarsLeft)}
+        </div>
+      )}
     </div>
   )
 }
@@ -456,7 +458,7 @@ function Card({
   plan,
   spent,
   currency,
-  jarAmount,
+  barColor,
   isUnplanned = false,
   movement = null,
   expectationRatio,
@@ -472,7 +474,7 @@ function Card({
   plan: number | null
   spent: number
   currency: string
-  jarAmount?: number
+  barColor?: string
   isUnplanned?: boolean // money was spent, but there is no plan
   movement?: string | null
   expectationRatio: number | null
@@ -510,7 +512,7 @@ function Card({
                 totalAmount={plan!}
                 spentAmount={spent}
                 externalRatio={expectationRatio}
-                jarAmount={jarAmount}
+                color={barColor}
               />
             </div>
           )}

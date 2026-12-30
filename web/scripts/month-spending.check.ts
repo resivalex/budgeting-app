@@ -52,8 +52,8 @@ const s = getMonthSpending(
     budget('saved', 100, 40),
     budget('overspent', 5000, 8000, 'RSD'), // 30 € over; what «saved» has left doesn't hide it
     budget('refunded', 10, -5),
-    budget('jar', 50, 20), // 5 added now, 15 from the 45 it had
-    budget('freshJar', 30, 8), // less than the 20 added
+    budget('jar', 50, 20), // 5 added now to the 45 it had: only the 5 count
+    budget('freshJar', 30, 8), // less than the 20 added, all 20 count
     budget('emptyJar', -10, 7), // still in debt: all of it is over
     budget('movedJar', 10, 25), // 20 more were moved in
     budget('giftedJar', 0, 12), // 40 of new money
@@ -81,9 +81,9 @@ const s = getMonthSpending(
   month,
 )!
 
-deepStrictEqual([s.planTotal, s.fromPlan, s.planFree], [205, 108, 57])
-deepStrictEqual([s.fromJars, s.jarsLeft], [46, 75])
-deepStrictEqual([s.over, s.spent], [40, 194])
+deepStrictEqual([s.fromPlan, s.setAside, s.over, s.spent], [85, 45, 40, 170])
+deepStrictEqual([s.planTotal, s.planFree], [205, 35])
+deepStrictEqual([s.jarsSpent, s.jarsLeft], [69, 87])
 deepStrictEqual(
   s.overItems.map((i) => [i.id, i.amount]),
   [

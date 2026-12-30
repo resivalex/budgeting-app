@@ -10,19 +10,19 @@ export interface EnvelopeSpending {
   group: SpendingGroup
   // in the plan's currency; without a plan, in the envelope's
   total: number
-  fromJar: number // spent from what a piggy bank had before the month
   left: number // in the main currency of the month
 }
 
-// Where the spending of a month came from, in the main currency of the month.
-// spent = fromPlan + fromJars + over; planTotal is the plans of all envelopes
+// What a month used up, in the main currency of the month.
+// spent = fromPlan + setAside + over; planTotal is the plans of all envelopes
 export interface MonthSpending {
   currency: string
   spent: number
   planTotal: number
-  fromPlan: number
-  planFree: number // the plan minus all spending but fromJars; negative: the plan is exceeded
-  fromJars: number
+  fromPlan: number // spent by ordinary budgets within their plans
+  setAside: number // added to piggy banks by plan: gone from the month's money at once
+  planFree: number // planTotal − spent; negative: the plan is exceeded
+  jarsSpent: number // purchases from piggy banks, not in `spent`: that money was set aside before
   jarsLeft: number
   over: number
   overItems: { id: string; name: string; amount: number }[] // the biggest first
@@ -30,7 +30,7 @@ export interface MonthSpending {
 }
 
 // Overspending is counted per budget: what one saves doesn't hide what another overspends.
-// A piggy bank spends what was added this month first, and that is the plan; then its leftover.
+// The sum added to a piggy bank counts at once; what is bought with it later doesn't count again.
 // Envelopes bound to accounts are left out: they are money, not a month's spending.
 export function getMonthSpending(
   budgets: BudgetResult[], // ОБЩИЙ first, Другое last
@@ -60,8 +60,9 @@ export function getMonthSpending(
     spent: 0,
     planTotal: 0,
     fromPlan: 0,
+    setAside: 0,
     planFree: 0,
-    fromJars: 0,
+    jarsSpent: 0,
     jarsLeft: 0,
     over: 0,
     overItems: [],
@@ -80,26 +81,25 @@ export function getMonthSpending(
       (isJar ? (e.moved + e.income) / (e.planRate ?? 1) : 0)
 
     const available = Math.max(total, 0)
-    // an old debt of the piggy bank takes its part of the added sum
-    const availableFromPlan = Math.min(Math.max(planned, 0), available)
     const covered = Math.min(spent, available)
-    const fromPlan = Math.min(covered, availableFromPlan)
-    const fromJar = covered - fromPlan
-    const planLeft = convert(availableFromPlan - fromPlan, own, currency)
-    const jarLeft = convert(available - availableFromPlan - fromJar, own, currency)
+    const left = convert(available - covered, own, currency)
     const over = convert(spent - covered, own, currency)
-    result.spent += convert(spent, own, currency)
-    result.over += over
     result.planTotal += convert(planned, own, currency)
-    result.fromPlan += convert(fromPlan, own, currency)
-    result.fromJars += convert(fromJar, own, currency)
-    result.jarsLeft += jarLeft
+    result.over += over
+    if (isJar) {
+      result.setAside += convert(planned, own, currency)
+      result.jarsSpent += convert(covered, own, currency)
+      result.jarsLeft += left
+    } else {
+      result.fromPlan += convert(covered, own, currency)
+    }
     const isOver = over >= 0.5 // less than that is rounding
     if (isOver) result.overItems.push({ id: e.id, name: e.name, amount: over })
     const group = isOver ? 'over' : isJar ? 'jar' : budget ? 'plan' : 'none'
-    result.envelopes.set(e.id, { group, total, fromJar, left: planLeft + jarLeft })
+    result.envelopes.set(e.id, { group, total, left })
   }
-  result.planFree = result.planTotal - result.fromPlan - result.over
+  result.spent = result.fromPlan + result.setAside + result.over
+  result.planFree = result.planTotal - result.spent
   result.overItems.sort((a, b) => b.amount - a.amount)
   return result
 }
