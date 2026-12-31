@@ -6,7 +6,6 @@ import { getBucketPostings } from '@/domain/BucketPostings'
 import { buildEnvelopeMonth, isPiggyBank } from '@/domain/EnvelopesDomain'
 import TransactionFormDomain from '@/domain/TransactionFormDomain'
 import { deriveBucketId, getMainPartAmount } from '@/utils/transaction-utils'
-import { toDirectParts } from '@/utils/direct-parts'
 import { createMonthCalendar } from '@/utils/month-calendar'
 
 const month = '2026-12-01'
@@ -154,14 +153,6 @@ deepStrictEqual(view(purchase), [
   ['oldJar', 0, 0, 0],
 ])
 
-// records whose parts settle with the main envelope turn into the present form; the others stay as they are
-const settling = (t: any, side: 'bucket_from' | 'bucket_to', main: string) => ({
-  ...t,
-  reallocations: t.reallocations.map((r: any) => ({ ...r, [side]: main })),
-})
-deepStrictEqual(toDirectParts(settling(purchase, 'bucket_to', 'food')), purchase)
-deepStrictEqual(toDirectParts(settling(split, 'bucket_from', 'jar')), split)
-for (const t of [purchase, refund, split, kept]) deepStrictEqual(toDirectParts(t) === t, true)
 // parts have amounts and leave something to the main budget
 const canSplit = (amount: string, ...parts: string[]) =>
   form.validateTransaction({

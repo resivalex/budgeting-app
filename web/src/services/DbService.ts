@@ -10,7 +10,6 @@ import {
   PlanListDTO,
   TimeZonesDTO,
 } from '@/types'
-import { toDirectParts } from '@/utils/direct-parts'
 import PouchDB from 'pouchdb'
 
 function initializeLocalPouchDB() {
@@ -88,20 +87,20 @@ export default class DbService {
   }
 
   async readAllTransactions(): Promise<TransactionDTO[]> {
-    return (await this.readByPrefix('tx:')).map(toDirectParts)
+    return this.readByPrefix('tx:')
   }
 
   // Drafts added by an assistant: same doc shape, `review:<uuid>` id, not counted anywhere.
   async readReviewTransactions(): Promise<TransactionDTO[]> {
-    return (await this.readByPrefix('review:')).map(toDirectParts)
+    return this.readByPrefix('review:')
   }
 
   async approveReviewTransaction(id: string): Promise<TransactionDTO> {
     const { _rev, ...fields } = await this.localDB.get(id)
-    const approved = toDirectParts({ ...fields, _id: 'tx:' + id.slice('review:'.length) })
+    const approved = { ...fields, _id: 'tx:' + id.slice('review:'.length) }
     await this.localDB.put(approved)
     await this.localDB.remove({ _id: id, _rev })
-    return approved
+    return approved as TransactionDTO
   }
 
   async getCategoryExpansions(): Promise<CategoryExpansionsDTO> {
