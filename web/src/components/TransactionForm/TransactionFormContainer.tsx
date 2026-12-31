@@ -19,7 +19,6 @@ import { TransactionDTO } from '@/types'
 import {
   convertToLocaleTime,
   convertToUtcTime,
-  deriveBucketId,
   deriveTransactionType,
   getMainBucketId,
   getMainPartAmount,
@@ -108,12 +107,10 @@ export default function TransactionFormContainer({
     setIncomeKind(txType !== 'income' ? '' : isNewMoney(t) ? 'new' : 'refund')
     setPayee(t.counterparty)
 
-    // The main budget side of a part is kept as '' so it follows a later change of the main budget.
-    const main = txType === 'transfer' ? null : deriveBucketId(t)
     setParts(
       (t.reallocations ?? []).map((r) => ({
-        from: txType === 'income' && r.bucket_from === main ? '' : r.bucket_from,
-        to: txType === 'expense' && r.bucket_to === main ? '' : r.bucket_to,
+        from: r.bucket_from,
+        to: r.bucket_to,
         amount: `${parseFloat(r.amount)}`,
         category: r.category,
         comment: r.comment,
@@ -320,7 +317,7 @@ export default function TransactionFormContainer({
     if (newType !== oldType) setIncomeKind('')
     setParts((current) =>
       current.map((p) => {
-        // A part's own budget and its main-budget side swap places between expense and income.
+        // A part's budget follows the own account too.
         if (
           (oldType === 'expense' && newType === 'income') ||
           (oldType === 'income' && newType === 'expense')
@@ -422,28 +419,10 @@ export default function TransactionFormContainer({
   const handleBucketFromChange = (value: string) => setBucketFrom(value)
   const handleBucketToChange = (value: string) => setBucketTo(value)
 
-  const mainPartAmount =
-    type === 'expense' || type === 'income'
-      ? getMainPartAmount(
-          domain.buildTransactionDTO({
-            id: '',
-            datetime: '',
-            category,
-            type,
-            amount: amount || '0',
-            currency,
-            payee,
-            comment,
-            accountFrom,
-            accountTo,
-            bucketFrom,
-            bucketTo,
-            isRefund: false,
-            parts,
-          }),
-          type,
-        )
-      : null
+  const mainPartAmount = getMainPartAmount({
+    amount: amount || '0',
+    reallocations: parts.map((p) => ({ amount: p.amount || '0' })),
+  })
 
   const viewDatetime = new Date(datetime)
 

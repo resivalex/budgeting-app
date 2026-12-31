@@ -6,7 +6,7 @@ import {
   SpendingLimitsDTO,
 } from '@/types'
 import TransactionAggregator from '@/services/TransactionAggregator'
-import { getMainBucketId } from '@/utils/transaction-utils'
+import { getMainBucketId, getMainPartAmount } from '@/utils/transaction-utils'
 import { DEFAULT_BUCKET_ID } from './BucketPostings'
 
 // A refund names its budget; new money is put into a piggy bank or left in the wallet.
@@ -96,12 +96,19 @@ class TransactionFormDomain {
     accountTo: string
     incomeKind: IncomeKind | ''
     bucketTo: string
-    parts: { to: string }[]
+    parts: { to: string; amount: string }[]
   }): boolean {
     const { datetime, amount, category, type, currency, accountFrom, accountTo } = params
     const { incomeKind, bucketTo, parts } = params
 
     if (!datetime || !amount || !type || !currency) return false
+
+    // The own buckets pay a share themselves: a total given away whole or beyond has the wrong main budget or a typo.
+    const isPositive = (value: number) => Math.round(value * 100) > 0
+    if (parts.length > 0) {
+      if (!parts.every((p) => isPositive(parseFloat(p.amount)))) return false
+      if (!isPositive(getMainPartAmount({ amount, reallocations: parts }))) return false
+    }
 
     if (type === 'income') {
       const hasBudget =
@@ -145,8 +152,8 @@ class TransactionFormDomain {
     }
     const main = getMainBucketId(buckets, type)
     const reallocations: ReallocationDTO[] = params.parts.map((p) => ({
-      bucket_from: p.from || main,
-      bucket_to: p.to || main,
+      bucket_from: type === 'income' ? '' : p.from || main,
+      bucket_to: type === 'expense' ? '' : p.to || main,
       amount: (parseFloat(p.amount) || 0).toFixed(2),
       category: p.category,
       comment: p.comment,

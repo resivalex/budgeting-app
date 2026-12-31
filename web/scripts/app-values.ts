@@ -7,6 +7,7 @@ import BudgetsDomain from '@/domain/BudgetsDomain'
 import { buildEnvelopeMonth, includeLeftovers } from '@/domain/EnvelopesDomain'
 import TransactionAggregator from '@/services/TransactionAggregator'
 import { mergeAccountDetailsAndProperties } from '@/utils/account-coloring'
+import { toDirectParts } from '@/utils/direct-parts'
 import { createMonthCalendar } from '@/utils/month-calendar'
 import type {
   AccountPropertiesDTO,
@@ -14,7 +15,6 @@ import type {
   CurrencyConfigsDTO,
   MoveDTO,
   SpendingLimitsDTO,
-  TransactionDTO,
 } from '@/types'
 
 const numberFormat = new Intl.NumberFormat('en-US', {
@@ -30,7 +30,8 @@ const cfg = (name: string, fallback: any) => byId.get(`cfg:${name}`)?.value ?? f
 // PouchDB allDocs order; review: drafts are not counted anywhere
 const transactions = docs
   .filter((d) => d._id.startsWith('tx:'))
-  .sort((a, b) => (a._id < b._id ? -1 : 1)) as TransactionDTO[]
+  .sort((a, b) => (a._id < b._id ? -1 : 1))
+  .map(toDirectParts)
 const moves = docs
   .filter((d) => d._id.startsWith('move:'))
   .sort((a, b) => (a._id < b._id ? -1 : 1)) as MoveDTO[]

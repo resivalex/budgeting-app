@@ -1,4 +1,4 @@
-import { TransactionDTO, ReallocationDTO } from '@/types'
+import { TransactionDTO } from '@/types'
 import { matchesCrossLanguage } from './en-ru-matching'
 
 export type TransactionType = 'income' | 'expense' | 'transfer'
@@ -16,7 +16,7 @@ export function deriveAccount(transaction: TransactionDTO): string {
 
 type BucketSides = Pick<TransactionDTO, 'bucket_from' | 'bucket_to'>
 
-// The budget of an expense or income: the envelope on the side of the own account.
+// The budget of an expense or income, or of its part: the envelope on the side of the own account.
 export function getMainBucketId(sides: BucketSides, type: TransactionType): string {
   if (type === 'expense') return sides.bucket_from
   if (type === 'income') return sides.bucket_to
@@ -32,28 +32,15 @@ export function isNewMoney(transaction: TransactionDTO): boolean {
   return deriveTransactionType(transaction) === 'income' && !transaction.refund
 }
 
-// Amount left on the main budget after reallocations.
-export function getMainPartAmount(transaction: TransactionDTO, type: TransactionType): number {
-  const main = getMainBucketId(transaction, type)
-  return (transaction.reallocations ?? []).reduce((left, r) => {
-    const amount = parseFloat(r.amount)
-    const away = type === 'expense' ? r.bucket_to : r.bucket_from
-    const back = type === 'expense' ? r.bucket_from : r.bucket_to
-    return left - (away === main ? amount : 0) + (back === main ? amount : 0)
-  }, parseFloat(transaction.amount))
-}
-
-// The budget a reallocation assigns its part to, and the bucket it takes the part from
-// ('' when that is the transaction's main budget). Only expenses and incomes have a main budget.
-export function describeReallocation(
-  transaction: TransactionDTO,
-  r: ReallocationDTO,
-  type: TransactionType,
-): { bucketId: string; insteadOf: string } {
-  const main = getMainBucketId(transaction, type)
-  const [bucketId, other] =
-    type === 'expense' ? [r.bucket_from, r.bucket_to] : [r.bucket_to, r.bucket_from]
-  return { bucketId, insteadOf: other === main ? '' : other }
+// What the parts leave to the record's own buckets.
+export function getMainPartAmount(record: {
+  amount: string
+  reallocations?: { amount: string }[]
+}): number {
+  return (record.reallocations ?? []).reduce(
+    (left, r) => left - parseFloat(r.amount),
+    parseFloat(record.amount),
+  )
 }
 
 export interface PartFilter {
@@ -77,7 +64,7 @@ export function getDimmedParts(transaction: TransactionDTO, filter: PartFilter):
       comment: transaction.comment,
     },
     ...reallocations.map((r) => ({
-      bucketId: describeReallocation(transaction, r, type).bucketId,
+      bucketId: getMainBucketId(r, type),
       category: r.category,
       comment: r.comment,
     })),

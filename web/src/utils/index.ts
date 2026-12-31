@@ -9,7 +9,6 @@ import {
   getMainBucketId,
   isNewMoney,
   getMainPartAmount,
-  describeReallocation,
   getDimmedParts,
 } from './transaction-utils'
 export type { PartFilter, TransactionType } from './transaction-utils'
@@ -28,6 +27,5 @@ export {
   getMainBucketId,
   isNewMoney,
   getMainPartAmount,
-  describeReallocation,
   getDimmedParts,
 }

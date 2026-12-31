@@ -6,6 +6,7 @@ import { getBucketPostings } from '@/domain/BucketPostings'
 import { buildEnvelopeMonth, isPiggyBank } from '@/domain/EnvelopesDomain'
 import TransactionFormDomain from '@/domain/TransactionFormDomain'
 import { deriveBucketId, getMainPartAmount } from '@/utils/transaction-utils'
+import { toDirectParts } from '@/utils/direct-parts'
 import { createMonthCalendar } from '@/utils/month-calendar'
 
 const month = '2026-12-01'
@@ -84,7 +85,7 @@ deepStrictEqual(view(refund), [
 // new money lowers nothing, whole or split between piggy banks
 const split = build('income', 'jar', false, [part('oldJar', '30')])
 deepStrictEqual([...sides(split), split.refund], ['', 'jar', undefined])
-deepStrictEqual(sides(split.reallocations![0]), ['jar', 'oldJar'])
+deepStrictEqual(sides(split.reallocations![0]), ['', 'oldJar'])
 deepStrictEqual(spent(split), [])
 deepStrictEqual(view(split), [
   ['default', 0, 0, 0],
@@ -92,7 +93,7 @@ deepStrictEqual(view(split), [
   ['jar', 120, 0, 120],
   ['oldJar', 30, 0, 30],
 ])
-deepStrictEqual([deriveBucketId(split), getMainPartAmount(split, 'income')], ['jar', 120])
+deepStrictEqual([deriveBucketId(split), getMainPartAmount(split)], ['jar', 120])
 
 // into the wallet, with a part for a piggy bank
 const kept = build('income', 'default', false, [part('jar', '50')])
@@ -123,7 +124,7 @@ const isValid = (incomeKind: any, bucketTo: string, parts: any[] = [], type = 'i
     accountTo: type === 'income' ? 'card' : '',
     incomeKind,
     bucketTo,
-    parts,
+    parts: parts.map((p) => ({ ...p, amount: '0.10' })),
   })
 deepStrictEqual(
   [
@@ -143,7 +144,7 @@ deepStrictEqual(
   [sides(purchase), sides(purchase.reallocations![0])],
   [
     ['food', ''],
-    ['jar', 'food'],
+    ['jar', ''],
   ],
 )
 deepStrictEqual(view(purchase), [
@@ -152,4 +153,42 @@ deepStrictEqual(view(purchase), [
   ['jar', 0, 40, -40],
   ['oldJar', 0, 0, 0],
 ])
+
+// records whose parts settle with the main envelope turn into the present form; the others stay as they are
+const settling = (t: any, side: 'bucket_from' | 'bucket_to', main: string) => ({
+  ...t,
+  reallocations: t.reallocations.map((r: any) => ({ ...r, [side]: main })),
+})
+deepStrictEqual(toDirectParts(settling(purchase, 'bucket_to', 'food')), purchase)
+deepStrictEqual(toDirectParts(settling(split, 'bucket_from', 'jar')), split)
+for (const t of [purchase, refund, split, kept]) deepStrictEqual(toDirectParts(t) === t, true)
+// parts have amounts and leave something to the main budget
+const canSplit = (amount: string, ...parts: string[]) =>
+  form.validateTransaction({
+    datetime: '2026-12-10 10:00:00',
+    amount,
+    category: 'Gift',
+    type: 'expense',
+    currency: 'EUR',
+    accountFrom: 'card',
+    accountTo: '',
+    incomeKind: '',
+    bucketTo: '',
+    parts: parts.map((amount) => ({ to: '', amount })),
+  })
+deepStrictEqual(
+  [canSplit('24.06'), canSplit('24.06', '12.03'), canSplit('0.30', '0.10', '0.19')],
+  [true, true, true],
+)
+deepStrictEqual(
+  [
+    canSplit('24.06', '12.03', '12.03'),
+    canSplit('0.30', '0.10', '0.20'),
+    canSplit('20', '12', '12'),
+    canSplit('20', ''),
+    canSplit('20', '0'),
+    canSplit('20', '-5'),
+  ],
+  Array(6).fill(false),
+)
 console.log('ok')

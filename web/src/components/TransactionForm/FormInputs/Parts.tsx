@@ -4,7 +4,7 @@ import BudgetName from './BudgetName'
 import Category from './Category'
 import Comment from './Comment'
 
-// '' on the main side stands for the transaction's main budget (expense: to, income: from).
+// An expense part uses only `from`, an income part only `to`; '' stands for the main budget.
 export interface PartDraft {
   from: string
   to: string
@@ -28,7 +28,7 @@ export interface PartsStepProps {
 interface Props extends PartsStepProps {
   type: TransactionType
   parts: PartDraft[]
-  mainPartAmount: number | null
+  mainPartAmount: number
   currency: string
   allBucketOptions: SelectOption[]
   orderBucketOptions: (category: string) => SelectOption[]
@@ -53,10 +53,8 @@ export default function Parts({
   nextStep,
 }: Props) {
   const hasMain = type === 'expense' || type === 'income'
-  // An expense part pays its share to the main envelope; an income part gets its share from it.
   const partSide = type === 'income' ? 'to' : 'from'
-  const mainSide = type === 'income' ? 'from' : 'to'
-  const insteadOptions = [{ value: '', label: 'нет' }, ...allBucketOptions]
+  const isMainEmpty = Math.round(mainPartAmount * 100) <= 0
 
   const update = (index: number, patch: Partial<PartDraft>) =>
     onChange(parts.map((p, i) => (i === index ? { ...p, ...patch } : p)))
@@ -69,10 +67,11 @@ export default function Parts({
   return (
     <div className="field">
       <div className="is-size-7 has-text-grey">Части</div>
-      {hasMain && parts.length > 0 && mainPartAmount !== null && (
-        <div className="is-size-7 mb-1">
+      {parts.length > 0 && (
+        <div className={`is-size-7 mb-1 ${isMainEmpty ? 'has-text-danger' : ''}`}>
           Основная часть: {formatFinancialAmount(mainPartAmount, 2)}{' '}
           {convertCurrencyCodeToSymbol(currency)}
+          {isMainEmpty && <div>Части вместе должны быть меньше общей суммы</div>}
         </div>
       )}
       {parts.map((part, index) => {
@@ -105,22 +104,13 @@ export default function Parts({
               />
             </div>
             {hasMain ? (
-              <>
-                <BudgetName
-                  label="Бюджет части"
-                  budgetName={part[partSide]}
-                  budgetNameOptions={orderBucketOptions(part.category)}
-                  onBudgetNameChange={(value) => update(index, { [partSide]: value })}
-                  {...field('bucket', step('category'))}
-                />
-                <BudgetName
-                  label="Вместо основного"
-                  budgetName={part[mainSide]}
-                  budgetNameOptions={insteadOptions}
-                  onBudgetNameChange={(value) => update(index, { [mainSide]: value })}
-                  {...field('instead', step('category'))}
-                />
-              </>
+              <BudgetName
+                label="Бюджет части"
+                budgetName={part[partSide]}
+                budgetNameOptions={orderBucketOptions(part.category)}
+                onBudgetNameChange={(value) => update(index, { [partSide]: value })}
+                {...field('bucket', step('category'))}
+              />
             ) : (
               <>
                 <BudgetName

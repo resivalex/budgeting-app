@@ -17,7 +17,8 @@ One rule for money in accounts and in envelopes, for transactions, their parts a
 - An expense: `bucket_from` is the envelope that pays (its budget), `bucket_to` is empty.
 - An income: `bucket_from` is empty, `bucket_to` is the envelope that gets the money.
 - A transfer: the envelopes of its accounts, usually the wallet (`default`) on both sides.
-- A part (`reallocations`): the envelope of the part pays its share to the main one; for an income the main one gives it away. Both accounts are never empty: moving money between envelopes alone is a move.
+- A part (`reallocations`): its own envelope pays or gets its share directly, the other side is empty as in the transaction itself. The transaction's own envelope has the rest: the total minus the parts.
+- Both accounts are never empty: moving money between envelopes alone is a move.
 - `default` always means the wallet. A record names an envelope bound to accounts on the side of such an account and nowhere else.
 
 An income is one of two kinds:

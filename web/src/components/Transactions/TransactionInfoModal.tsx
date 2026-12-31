@@ -102,9 +102,8 @@ export default function TransactionInfoModal({ transaction, onClose, onRemove, o
               </p>
               {parts.map((part, index) => (
                 <p key={index}>
-                  {part.label}
-                  {part.detail && <span className="has-text-grey"> · {part.detail}</span>}:{' '}
-                  {formatFinancialAmount(part.amount, 2)} {convertCurrencyCodeToSymbol(currency)}
+                  {part.label}: {formatFinancialAmount(part.amount, 2)}{' '}
+                  {convertCurrencyCodeToSymbol(currency)}
                   {part.category && <span className="has-text-grey"> · {part.category}</span>}
                   {part.comment && <span> · {part.comment}</span>}
                 </p>

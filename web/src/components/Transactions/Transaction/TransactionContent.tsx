@@ -10,7 +10,6 @@ dayjs.locale(ruLocale)
 
 export interface PartRow {
   label: string
-  detail: string
   category: string
   comment: string
   amount: number
@@ -125,12 +124,7 @@ export default function TransactionContent({
           style={{ borderTop: '1px solid #eee', ...dim(part.isDimmed) }}
         >
           <div>
-            <div className="is-size-7 has-text-weight-semibold">
-              {part.label}
-              {part.detail && (
-                <span className="has-text-grey has-text-weight-normal"> · {part.detail}</span>
-              )}
-            </div>
+            <div className="is-size-7 has-text-weight-semibold">{part.label}</div>
             {part.category && <div className="is-size-7 has-text-grey">{part.category}</div>}
             {part.comment && <div className="is-size-7">{part.comment}</div>}
           </div>

@@ -1,5 +1,6 @@
 import csv
 import io
+from decimal import Decimal
 import pycouchdb
 import pycouchdb.exceptions
 
@@ -34,11 +35,13 @@ class CsvExporting:
 
 
 def _expand_reallocations(record):
-    # A reallocation moves money between buckets, not accounts: its row has both accounts empty.
-    return [record] + [
-        {**record, **r, "account_from": "", "account_to": ""}
-        for r in record.get("reallocations", [])
-    ]
+    # One row per part, the main one has the rest: rows add up both by account and by bucket.
+    parts = record.get("reallocations", [])
+    if not parts:
+        return [record]
+    rest = Decimal(record["amount"]) - sum(Decimal(r["amount"]) for r in parts)
+    outside = {f"bucket_{side}": "" for side in ("from", "to") if not record[f"account_{side}"]}
+    return [{**record, "amount": str(rest)}] + [{**record, **r, **outside} for r in parts]
 
 
 def _to_csv(transactions, account_id_to_name, bucket_id_to_name):
@@ -115,14 +118,14 @@ def _demo():
     # id->name resolution + counterparty->payee mapping, unknown bucket falls back to "default"
     assert "Cash" in lines[2] and "Shop" in lines[2] and ",default,default" in lines[2]
 
-    # a reallocation becomes an extra row with no accounts with the tx's date and payee
+    # a part becomes a row of its own with the tx's account, date and payee
     tx = {"datetime": "2023-01-01", "account_from": "a1", "account_to": "", "amount": "30.00",
           "currency": "EUR", "counterparty": "Shop", "bucket_from": "food", "bucket_to": "",
-          "reallocations": [{"bucket_from": "gifts", "bucket_to": "food", "amount": "10.00",
+          "reallocations": [{"bucket_from": "gifts", "bucket_to": "", "amount": "10.00",
                              "category": "Gift", "comment": "c"}]}
     lines = _to_csv([tx], accounts, {}).splitlines()
-    assert lines[1:] == ["2023-01-01,Cash,,,30.00,EUR,Shop,,food,,",
-                         "2023-01-01,,,Gift,10.00,EUR,Shop,c,gifts,food,"], lines
+    assert lines[1:] == ["2023-01-01,Cash,,,20.00,EUR,Shop,,food,,",
+                         "2023-01-01,Cash,,Gift,10.00,EUR,Shop,c,gifts,,"], lines
     # an income that is a refund is marked
     tx = {"datetime": "2023-01-01", "account_to": "a1", "bucket_from": "", "bucket_to": "food", "refund": True}
     assert _to_csv([tx], accounts, {}).splitlines()[1].endswith(",,food,true")

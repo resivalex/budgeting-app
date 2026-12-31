@@ -115,7 +115,7 @@ function StepByStepTransactionForm({
   partBucketOptions: SelectOption[]
   datetimeNote: string
   parts: PartDraft[]
-  mainPartAmount: number | null
+  mainPartAmount: number
 
   onTypeChange: (type: TransactionType) => void
   onIncomeKindChange: (kind: Kind) => void

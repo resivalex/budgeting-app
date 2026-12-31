@@ -16,6 +16,7 @@ Supports income, expense, and transfer types. For transaction type derivation ru
 - **Envelope of a transfer**: optional «из конверта» and «в конверт», hidden behind a link while it is the wallet.
 - **Envelope of an expense**: its budget pays.
 - **Accounts bound to an envelope**: their side always names that envelope; other accounts and parts are not offered it.
+- **Parts**: each has an amount, and together they are less than the total: the main budget always has a share of its own. Otherwise what is left is shown in red and the record can't be saved.
 - **Kind of an income** («Что это?»): «Возврат покупки» or «Новые деньги», nothing is chosen in a new record and it can't be saved without it. Changing the kind clears the buckets of the record and of its parts.
   - A refund needs a budget; the wallet is not offered.
   - New money goes to the wallet or to a piggy bank of the record's month («Куда положить»), its parts too. Under the wallet a hint tells to raise the plan to spend the money this month.

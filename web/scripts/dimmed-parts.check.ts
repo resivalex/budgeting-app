@@ -20,7 +20,7 @@ const expense: any = {
   category: 'Shop',
   comment: 'bread',
   amount: '10.00',
-  reallocations: [part('toys', 'food', 'Toy', 'робот'), part('clothes', 'food', 'Shop')],
+  reallocations: [part('toys', '', 'Toy', 'робот'), part('clothes', '', 'Shop')],
 }
 const income: any = {
   ...expense,
@@ -29,7 +29,7 @@ const income: any = {
   bucket_from: '',
   bucket_to: 'food',
   refund: true,
-  reallocations: [part('food', 'toys', 'Toy')],
+  reallocations: [part('', 'toys', 'Toy')],
 }
 const none = [false, false, false]
 

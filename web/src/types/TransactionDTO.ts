@@ -1,5 +1,5 @@
-// A part of a transaction that is another envelope's: moves between envelopes, not between accounts.
-// An expense: from the part's envelope to the main one, which has paid for all. An income: the other way.
+// A part of a transaction that is another envelope's. Its sides mean the same as in the transaction itself:
+// an expense part leaves its envelope, an income part comes to it. The transaction's own buckets keep the rest.
 export interface ReallocationDTO {
   bucket_from: string
   bucket_to: string

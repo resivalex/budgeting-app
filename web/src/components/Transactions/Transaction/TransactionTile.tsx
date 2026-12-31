@@ -5,7 +5,7 @@ import {
   deriveTransactionType,
   deriveBucketId,
   getMainPartAmount,
-  describeReallocation,
+  getMainBucketId,
   getDimmedParts,
   isNewMoney,
 } from '@/utils'
@@ -131,7 +131,6 @@ export function buildPartRows(
   if (type !== 'expense' && type !== 'income') {
     return reallocations.map((r) => ({
       label: `${resolveBucketName(r.bucket_from)} → ${resolveBucketName(r.bucket_to)}`,
-      detail: '',
       category: r.category,
       comment: r.comment,
       amount: parseFloat(r.amount),
@@ -140,20 +139,15 @@ export function buildPartRows(
   return [
     {
       label: resolveBucketName(deriveBucketId(t)),
-      detail: '',
       category: t.category,
       comment: t.comment,
-      amount: getMainPartAmount(t, type),
+      amount: getMainPartAmount(t),
     },
-    ...reallocations.map((r) => {
-      const { bucketId, insteadOf } = describeReallocation(t, r, type)
-      return {
-        label: resolveBucketName(bucketId),
-        detail: insteadOf ? `вместо ${resolveBucketName(insteadOf)}` : '',
-        category: r.category,
-        comment: r.comment,
-        amount: parseFloat(r.amount),
-      }
-    }),
+    ...reallocations.map((r) => ({
+      label: resolveBucketName(getMainBucketId(r, type)),
+      category: r.category,
+      comment: r.comment,
+      amount: parseFloat(r.amount),
+    })),
   ]
 }
