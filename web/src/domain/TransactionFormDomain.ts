@@ -95,18 +95,18 @@ class TransactionFormDomain {
     accountFrom: string
     accountTo: string
     incomeKind: IncomeKind | ''
-    bucketFrom: string
-    parts: { from: string }[]
+    bucketTo: string
+    parts: { to: string }[]
   }): boolean {
     const { datetime, amount, category, type, currency, accountFrom, accountTo } = params
-    const { incomeKind, bucketFrom, parts } = params
+    const { incomeKind, bucketTo, parts } = params
 
     if (!datetime || !amount || !type || !currency) return false
 
     if (type === 'income') {
       const hasBudget =
-        incomeKind === 'new' || (incomeKind === 'refund' && bucketFrom !== DEFAULT_BUCKET_ID)
-      return !!(accountTo && category) && hasBudget && parts.every((p) => p.from)
+        incomeKind === 'new' || (incomeKind === 'refund' && bucketTo !== DEFAULT_BUCKET_ID)
+      return !!(accountTo && category) && hasBudget && parts.every((p) => p.to)
     }
     if (type === 'transfer') {
       return !!(accountFrom && accountTo)
@@ -132,15 +132,16 @@ class TransactionFormDomain {
     comment: string
     accountFrom: string
     accountTo: string
-    bucketFrom: string
+    bucketFrom: string // of the outside side: ignored
     bucketTo: string
+    isRefund: boolean
     // '' in from/to stands for the main budget, see getMainBucketId
     parts: { from: string; to: string; amount: string; category: string; comment: string }[]
   }): TransactionDTO {
     const { type } = params
     const buckets = {
-      bucket_from: params.bucketFrom || DEFAULT_BUCKET_ID,
-      bucket_to: params.bucketTo || DEFAULT_BUCKET_ID,
+      bucket_from: type === 'income' ? '' : params.bucketFrom,
+      bucket_to: type === 'expense' ? '' : params.bucketTo,
     }
     const main = getMainBucketId(buckets, type)
     const reallocations: ReallocationDTO[] = params.parts.map((p) => ({
@@ -164,6 +165,7 @@ class TransactionFormDomain {
       comment: params.comment,
       ...buckets,
       kind: 'transaction',
+      ...(type === 'income' && params.isRefund && { refund: true as const }),
       ...withReallocations,
     }
   }

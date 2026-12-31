@@ -1,5 +1,5 @@
-import { TransactionDTO } from '@/types'
-import { isNewMoney } from '@/utils/transaction-utils'
+import { ReallocationDTO, TransactionDTO } from '@/types'
+import { deriveTransactionType } from '@/utils/transaction-utils'
 
 export const DEFAULT_BUCKET_ID = 'default'
 
@@ -9,26 +9,30 @@ export interface BucketPosting {
   amount: number
 }
 
-// What a record spends from budgets: an expense on bucket_to, an income (refund) back from bucket_from.
-// New money and a transfer spend nothing. Which envelope pays is another matter: see getEnvelopeDeltas.
-export function getBucketPostings(transaction: TransactionDTO): BucketPosting[] {
-  if (isNewMoney(transaction)) return []
-  const amount = parseFloat(transaction.amount)
-  const { currency } = transaction
+type Sides = Pick<ReallocationDTO, 'bucket_from' | 'bucket_to' | 'amount'>
 
-  const postings: BucketPosting[] = []
-  if (!transaction.account_to) {
-    postings.push({ bucketId: transaction.bucket_to, currency, amount })
-  } else if (!transaction.account_from) {
-    postings.push({ bucketId: transaction.bucket_from, currency, amount: -amount })
-  }
-  // Moves a budget, not money.
-  for (const r of transaction.reallocations ?? []) {
-    const partAmount = parseFloat(r.amount)
-    postings.push(
-      { bucketId: r.bucket_from, currency, amount: -partAmount },
-      { bucketId: r.bucket_to, currency, amount: partAmount },
-    )
-  }
-  return postings
+// How a transaction or a move changes envelopes, in its own currency: from loses, to gets, '' is outside.
+// Its parts are moves between envelopes too.
+export function getEnvelopeDeltas(
+  record: Sides & { reallocations?: Sides[] },
+): [bucketId: string, amount: number][] {
+  return [record, ...(record.reallocations ?? [])].flatMap(
+    ({ bucket_from: from, bucket_to: to, amount }) => {
+      const value = parseFloat(amount)
+      const deltas: [string, number][] = []
+      if (from) deltas.push([from, -value])
+      if (to) deltas.push([to, value])
+      return deltas
+    },
+  )
+}
+
+// Spent is what an expense takes from envelopes and a refund brings back.
+export function getBucketPostings(transaction: TransactionDTO): BucketPosting[] {
+  if (deriveTransactionType(transaction) !== 'expense' && !transaction.refund) return []
+  return getEnvelopeDeltas(transaction).map(([bucketId, amount]) => ({
+    bucketId,
+    currency: transaction.currency,
+    amount: -amount,
+  }))
 }

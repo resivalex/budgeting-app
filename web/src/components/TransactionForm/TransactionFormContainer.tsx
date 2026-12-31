@@ -21,11 +21,12 @@ import {
   convertToUtcTime,
   deriveBucketId,
   deriveTransactionType,
+  getMainBucketId,
   getMainPartAmount,
   isNewMoney,
   TransactionType,
 } from '@/utils'
-import { DEFAULT_BUCKET_ID, IncomeKind, isPiggyBank } from '@/domain'
+import { DEFAULT_BUCKET_ID, getBoundBuckets, IncomeKind, isPiggyBank } from '@/domain'
 import StepByStepTransactionForm from './StepByStepTransactionForm'
 import { PartDraft } from './FormInputs'
 import { useNavigate, useParams } from 'react-router-dom'
@@ -54,8 +55,9 @@ export default function TransactionFormContainer({
   const [datetime, setDatetime] = useState(new Date().toISOString())
   const [accountFrom, setAccountFrom] = useState('')
   const [accountTo, setAccountTo] = useState('')
-  const [bucketFrom, setBucketFrom] = useState('default')
-  const [bucketTo, setBucketTo] = useState('default')
+  // 'default' also on the outside side, where they are not used
+  const [chosenBucketFrom, setBucketFrom] = useState('default')
+  const [chosenBucketTo, setBucketTo] = useState('default')
   const [incomeKind, setIncomeKind] = useState<IncomeKind | ''>('') // chosen by hand in a new record
   const [parts, setParts] = useState<PartDraft[]>([])
 
@@ -73,6 +75,14 @@ export default function TransactionFormContainer({
   } = useTransactionFormDomain()
 
   const calendar = useAtomValue(monthCalendarAtom)
+
+  // A bound account always works with its envelope, any other account never does.
+  const boundBuckets = useMemo(() => getBoundBuckets(buckets), [buckets])
+  const isBound = (bucketId: string) => [...boundBuckets.values()].includes(bucketId)
+  const bucketOf = (accountId: string, chosen: string) =>
+    boundBuckets.get(accountId) ?? (isBound(chosen) ? DEFAULT_BUCKET_ID : chosen)
+  const bucketFrom = bucketOf(accountFrom, chosenBucketFrom)
+  const bucketTo = bucketOf(accountTo, chosenBucketTo)
 
   const navigate = useNavigate()
   const { transactionId } = useParams()
@@ -102,8 +112,8 @@ export default function TransactionFormContainer({
     const main = txType === 'transfer' ? null : deriveBucketId(t)
     setParts(
       (t.reallocations ?? []).map((r) => ({
-        from: txType === 'expense' && r.bucket_from === main ? '' : r.bucket_from,
-        to: txType === 'income' && r.bucket_to === main ? '' : r.bucket_to,
+        from: txType === 'income' && r.bucket_from === main ? '' : r.bucket_from,
+        to: txType === 'expense' && r.bucket_to === main ? '' : r.bucket_to,
         amount: `${parseFloat(r.amount)}`,
         category: r.category,
         comment: r.comment,
@@ -217,7 +227,7 @@ export default function TransactionFormContainer({
     accountFrom,
     accountTo,
     incomeKind,
-    bucketFrom,
+    bucketTo,
     parts,
   })
 
@@ -241,6 +251,7 @@ export default function TransactionFormContainer({
       accountTo,
       bucketFrom,
       bucketTo,
+      isRefund: incomeKind === 'refund',
       parts,
     })
     await onApply(transaction)
@@ -279,12 +290,11 @@ export default function TransactionFormContainer({
       }
     }
 
-    // The budget and the storage bucket swap sides between expense and income.
-    // The envelope of new money is already where the budget of an expense is.
-    if (
-      (oldType === 'income' && newType === 'expense' && incomeKind !== 'new') ||
-      (oldType === 'expense' && newType === 'income')
-    ) {
+    // The budget follows the own account; a transfer has none.
+    if (newType === 'transfer' || oldType === 'transfer') {
+      newBucketFrom = DEFAULT_BUCKET_ID
+      newBucketTo = DEFAULT_BUCKET_ID
+    } else if (newType !== oldType) {
       newBucketFrom = bucketTo
       newBucketTo = bucketFrom
     }
@@ -351,7 +361,9 @@ export default function TransactionFormContainer({
 
   const isNewMoneyForm = type === 'income' && incomeKind === 'new'
   const activeBucket =
-    type === 'expense' || isNewMoneyForm ? bucketTo : type === 'income' ? bucketFrom : 'default'
+    type === ''
+      ? DEFAULT_BUCKET_ID
+      : getMainBucketId({ bucket_from: bucketFrom, bucket_to: bucketTo }, type)
 
   // Categories of the bucket's spending limit first.
   const orderCategoryOptions = useCallback(
@@ -405,8 +417,6 @@ export default function TransactionFormContainer({
     [orderBucketOptions, category],
   )
 
-  const allBucketOptions = useMemo(() => bucketOptions, [bucketOptions])
-
   const handleAccountFromChange = (value: string) => setAccountFrom(value)
   const handleAccountToChange = (value: string) => setAccountTo(value)
   const handleBucketFromChange = (value: string) => setBucketFrom(value)
@@ -428,6 +438,7 @@ export default function TransactionFormContainer({
             accountTo,
             bucketFrom,
             bucketTo,
+            isRefund: false,
             parts,
           }),
           type,
@@ -435,14 +446,6 @@ export default function TransactionFormContainer({
       : null
 
   const viewDatetime = new Date(datetime)
-
-  // An expense can be paid by any envelope that is not bound to accounts; a bound account pays by itself.
-  const boundBuckets = buckets.buckets.filter((b) => b.accounts?.length)
-  const canChooseSource =
-    type === 'expense' && !boundBuckets.some((b) => b.accounts!.includes(accountFrom))
-  const sourceBucketOptions = bucketOptions
-    .filter((o) => o.value === bucketFrom || !boundBuckets.some((b) => b.id === o.value))
-    .map((o) => (o.value === 'default' ? { ...o, label: 'По бюджету' } : o))
 
   // The phone and the place where the family lives can disagree on the month.
   const budgetMonth = _.isNaN(viewDatetime.getTime())
@@ -453,6 +456,12 @@ export default function TransactionFormContainer({
       ? `Учитывается в ${dayjs(budgetMonth).format('D MMMM').slice(2, -1)}е`
       : ''
 
+  type Option = { value: string }
+  const isFree = (o: Option) => !isBound(o.value)
+  // envelopes the side of this account can name
+  const ofAccount = (accountId: string) => (o: Option) =>
+    boundBuckets.has(accountId) ? o.value === boundBuckets.get(accountId) : isFree(o)
+
   // New money is put aside, not spent: into the wallet or a piggy bank. A bound account puts it into its envelope.
   const newMoneyBucketOptions = buckets.buckets
     .filter(
@@ -460,15 +469,17 @@ export default function TransactionFormContainer({
         b.id === DEFAULT_BUCKET_ID ||
         b.id === bucketTo ||
         parts.some((p) => p.from === b.id || p.to === b.id) ||
-        b.accounts?.includes(accountTo) ||
+        boundBuckets.get(accountTo) === b.id ||
         isPiggyBank(spendingLimits, b.id, budgetMonth || calendar.currentMonth()),
     )
     .map((b) => ({ value: b.id, label: b.name }))
-  const budgetNameOptions = isNewMoneyForm
-    ? newMoneyBucketOptions
-    : type === 'income'
-      ? orderedBucketOptions.filter((o) => o.value !== DEFAULT_BUCKET_ID)
-      : orderedBucketOptions
+  const budgetNameOptions = (
+    isNewMoneyForm
+      ? newMoneyBucketOptions
+      : type === 'income'
+        ? orderedBucketOptions.filter((o) => o.value !== DEFAULT_BUCKET_ID)
+        : orderedBucketOptions
+  ).filter(ofAccount(type === 'income' ? accountTo : accountFrom))
 
   if (coloredAccounts.length === 0) {
     return null
@@ -492,10 +503,9 @@ export default function TransactionFormContainer({
       bucketTo={bucketTo}
       incomeKind={incomeKind}
       onIncomeKindChange={handleIncomeKindChange}
-      allBucketOptions={allBucketOptions}
-      partBucketOptions={isNewMoneyForm ? newMoneyBucketOptions : allBucketOptions}
-      sourceBucketOptions={sourceBucketOptions}
-      canChooseSource={canChooseSource}
+      bucketFromOptions={bucketOptions.filter(ofAccount(accountFrom))}
+      bucketToOptions={bucketOptions.filter(ofAccount(accountTo))}
+      partBucketOptions={(isNewMoneyForm ? newMoneyBucketOptions : bucketOptions).filter(isFree)}
       datetimeNote={datetimeNote}
       onAccountFromChange={handleAccountFromChange}
       onAccountToChange={handleAccountToChange}
@@ -504,7 +514,9 @@ export default function TransactionFormContainer({
       parts={parts}
       mainPartAmount={mainPartAmount}
       onPartsChange={setParts}
-      orderBucketOptions={isNewMoneyForm ? () => newMoneyBucketOptions : orderBucketOptions}
+      orderBucketOptions={(forCategory) =>
+        (isNewMoneyForm ? newMoneyBucketOptions : orderBucketOptions(forCategory)).filter(isFree)
+      }
       orderCategoryOptions={orderCategoryOptions}
       getComments={getComments}
       // Event handlers for basic transaction details

@@ -12,12 +12,18 @@ Each transaction's type is derived from its accounts alone. An empty account is 
 - **Expense**: `account_to` is empty.
 - **Transfer**: both accounts are set.
 
-Both accounts are never empty: moving a budget without money is a `reallocations` part. On the outside side the bucket is the budget; on an own account side it is where the money is kept (`default` unless set).
+One rule for money in accounts and in envelopes, for transactions, their parts and moves alike: it leaves the `from` side and comes to the `to` side, and an empty side is the outside world. The sum of all envelopes always equals the sum of all accounts.
+
+- An expense: `bucket_from` is the envelope that pays (its budget), `bucket_to` is empty.
+- An income: `bucket_from` is empty, `bucket_to` is the envelope that gets the money.
+- A transfer: the envelopes of its accounts, usually the wallet (`default`) on both sides.
+- A part (`reallocations`): the envelope of the part pays its share to the main one; for an income the main one gives it away. Both accounts are never empty: moving money between envelopes alone is a move.
+- `default` always means the wallet. A record names an envelope bound to accounts on the side of such an account and nowhere else.
 
 An income is one of two kinds:
 
-- **Refund**: `bucket_from` is the budget the money returns to.
-- **New money** (a gift, a sale, cashback): `bucket_from` is `default`, `bucket_to` is the envelope it is put into.
+- **Refund** (`refund: true`): the envelope spent less.
+- **New money** (a gift, a sale, cashback): no mark, lowers no spending. Balances don't depend on the mark.
 
 ## Key Business Rules
 
@@ -27,12 +33,11 @@ The app stays in sync with the remote backend while remaining fully usable offli
 
 ### Budget Spending Calculation
 
-Spent = expenses minus refunds. An expense counts on its `bucket_to`, a refund reduces its `bucket_from`, new money and a transfer change nothing. `reallocations` parts split the amount between budgets. Unassigned transactions appear in a "Другое" (Other) group. Transactions in unsupported currencies are listed in the budget but excluded from amount totals.
+Spent = expenses minus refunds. It is the change of the envelope with the opposite sign, parts included; new money and transfers are not spending. Unassigned transactions appear in a "Другое" (Other) group. Transactions in unsupported currencies are listed in the budget but excluded from amount totals.
 
 ### Envelopes
 
-- An expense is paid by the envelope of its budget. When `bucket_from` names another envelope, that one pays the whole amount, and the parts split only the budgets.
-- An account bound to an envelope wins over any bucket the record names.
+- An expense is paid by the envelope of its budget. To pay for it from another one, add a move.
 - Every record is converted at the rates of its own month.
 
 See [Envelopes PRD](../components/Envelopes/PRD.md) for plans and transfers.

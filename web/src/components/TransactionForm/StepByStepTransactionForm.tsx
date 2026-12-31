@@ -74,10 +74,9 @@ function StepByStepTransactionForm({
   onAccountToChange,
   onBucketFromChange,
   onBucketToChange,
-  allBucketOptions,
+  bucketFromOptions,
+  bucketToOptions,
   partBucketOptions,
-  sourceBucketOptions,
-  canChooseSource,
   datetimeNote,
   parts,
   mainPartAmount,
@@ -111,10 +110,9 @@ function StepByStepTransactionForm({
   currencies: string[]
   payees: string[]
   comments: string[]
-  allBucketOptions: SelectOption[]
+  bucketFromOptions: SelectOption[]
+  bucketToOptions: SelectOption[]
   partBucketOptions: SelectOption[]
-  sourceBucketOptions: SelectOption[] // envelopes that can pay for an expense
-  canChooseSource: boolean
   datetimeNote: string
   parts: PartDraft[]
   mainPartAmount: number | null
@@ -231,15 +229,20 @@ function StepByStepTransactionForm({
   }
 
   function BudgetNameStep({ isExpanded, onExpand, onComplete, onCollapse }: BudgetNameStepProps) {
-    const isRefund = type === 'income' && incomeKind === 'refund'
+    const isIncome = type === 'income'
     const isNewMoney = type === 'income' && incomeKind === 'new'
     return (
       <>
         <BudgetName
-          // a refund without a budget yet
-          budgetName={!isRefund ? bucketTo : bucketFrom === DEFAULT_BUCKET_ID ? '' : bucketFrom}
+          budgetName={
+            !isIncome
+              ? bucketFrom
+              : !isNewMoney && bucketTo === DEFAULT_BUCKET_ID
+                ? '' // a refund without a budget yet
+                : bucketTo
+          }
           budgetNameOptions={budgetNameOptions}
-          onBudgetNameChange={isRefund ? onBucketFromChange : onBucketToChange}
+          onBudgetNameChange={isIncome ? onBucketToChange : onBucketFromChange}
           isExpanded={isExpanded}
           onExpand={onExpand}
           onComplete={onComplete}
@@ -290,7 +293,7 @@ function StepByStepTransactionForm({
     return (
       <BudgetName
         budgetName={bucketFrom}
-        budgetNameOptions={type === 'expense' ? sourceBucketOptions : allBucketOptions}
+        budgetNameOptions={bucketFromOptions}
         onBudgetNameChange={onBucketFromChange}
         isExpanded={isExpanded}
         onExpand={onExpand}
@@ -305,7 +308,7 @@ function StepByStepTransactionForm({
     return (
       <BudgetName
         budgetName={bucketTo}
-        budgetNameOptions={allBucketOptions}
+        budgetNameOptions={bucketToOptions}
         onBudgetNameChange={onBucketToChange}
         isExpanded={isExpanded}
         onExpand={onExpand}
@@ -358,7 +361,6 @@ function StepByStepTransactionForm({
       incomeKind={incomeKind}
       bucketFrom={bucketFrom}
       bucketTo={bucketTo}
-      canChooseSource={canChooseSource}
       AmountStep={AmountStep}
       CurrencyStep={CurrencyStep}
       TypeStep={TypeStep}

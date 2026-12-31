@@ -15,20 +15,21 @@ const part = (bucket_from: string, bucket_to: string, category: string, comment 
 const expense: any = {
   account_from: 'card',
   account_to: '',
-  bucket_from: 'default',
-  bucket_to: 'food',
+  bucket_from: 'food',
+  bucket_to: '',
   category: 'Shop',
   comment: 'bread',
   amount: '10.00',
-  reallocations: [part('food', 'toys', 'Toy', 'робот'), part('food', 'clothes', 'Shop')],
+  reallocations: [part('toys', 'food', 'Toy', 'робот'), part('clothes', 'food', 'Shop')],
 }
 const income: any = {
   ...expense,
   account_from: '',
   account_to: 'card',
-  bucket_from: 'food',
-  bucket_to: 'default',
-  reallocations: [part('toys', 'food', 'Toy')],
+  bucket_from: '',
+  bucket_to: 'food',
+  refund: true,
+  reallocations: [part('food', 'toys', 'Toy')],
 }
 const none = [false, false, false]
 
@@ -45,15 +46,11 @@ deepStrictEqual(getDimmedParts(expense, { bucketId: 'clothes', category: 'Shop' 
 // no part fits both
 deepStrictEqual(getDimmedParts(expense, { bucketId: 'toys', category: 'Shop' }), none)
 deepStrictEqual(getDimmedParts(expense, { bucketId: 'default' }), none)
-// paid from the chosen envelope as a whole: only the category can dim
-const paid = { ...expense, bucket_from: 'trip' }
-deepStrictEqual(getDimmedParts(paid, { bucketId: 'trip' }), none)
-deepStrictEqual(getDimmedParts(paid, { bucketId: 'trip', category: 'Toy' }), [true, false, true])
 
 deepStrictEqual(getDimmedParts(income, { bucketId: 'toys' }), [true, false])
 deepStrictEqual(getDimmedParts(income, { bucketId: 'food' }), [false, true])
-// new money put into an envelope: its main part is not the whole income
-const gift = { ...income, bucket_from: 'default', bucket_to: 'food' }
+// new money is split the same way
+const gift = { ...income, refund: undefined }
 deepStrictEqual(getDimmedParts(gift, { bucketId: 'toys' }), [true, false])
 deepStrictEqual(getDimmedParts(gift, { bucketId: 'food' }), [false, true])
 // nothing to dim

@@ -5,7 +5,6 @@ import {
   deriveTransactionType,
   deriveBucketId,
   getMainPartAmount,
-  getStorageBuckets,
   describeReallocation,
   getDimmedParts,
   isNewMoney,
@@ -112,10 +111,10 @@ export function describeIncome(t: TransactionDTO) {
 }
 
 export function describeStorage(t: TransactionDTO, resolveBucketName: (id: string) => string) {
-  const { from, to } = getStorageBuckets(t)
+  if (deriveTransactionType(t) !== 'transfer') return '' // the envelope is the budget, shown anyway
   return [
-    from && `из конверта ${resolveBucketName(from)}`,
-    to && `в конверт ${resolveBucketName(to)}`,
+    t.bucket_from !== 'default' && `из конверта ${resolveBucketName(t.bucket_from)}`,
+    t.bucket_to !== 'default' && `в конверт ${resolveBucketName(t.bucket_to)}`,
   ]
     .filter(Boolean)
     .join(' · ')

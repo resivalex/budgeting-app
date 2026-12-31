@@ -10,6 +10,7 @@ import {
   PlanListDTO,
   TimeZonesDTO,
 } from '@/types'
+import { toOutsideForm } from '@/utils/two-sided-transaction'
 import PouchDB from 'pouchdb'
 
 function initializeLocalPouchDB() {
@@ -45,8 +46,9 @@ export default class DbService {
   async replaceTransaction(transaction: TransactionDTO) {
     const doc = await this.localDB.get(transaction._id)
     const updatedDoc: any = { ...doc, ...transaction, kind: 'transaction' }
-    // The merge would keep reallocations that the edit removed.
+    // The merge would keep what the edit removed.
     if (!transaction.reallocations) delete updatedDoc.reallocations
+    if (!transaction.refund) delete updatedDoc.refund
 
     await this.localDB.put(updatedDoc)
   }
@@ -86,20 +88,20 @@ export default class DbService {
   }
 
   async readAllTransactions(): Promise<TransactionDTO[]> {
-    return this.readByPrefix('tx:')
+    return (await this.readByPrefix('tx:')).map(toOutsideForm)
   }
 
   // Drafts added by an assistant: same doc shape, `review:<uuid>` id, not counted anywhere.
   async readReviewTransactions(): Promise<TransactionDTO[]> {
-    return this.readByPrefix('review:')
+    return (await this.readByPrefix('review:')).map(toOutsideForm)
   }
 
   async approveReviewTransaction(id: string): Promise<TransactionDTO> {
     const { _rev, ...fields } = await this.localDB.get(id)
-    const approved = { ...fields, _id: 'tx:' + id.slice('review:'.length) }
+    const approved = toOutsideForm({ ...fields, _id: 'tx:' + id.slice('review:'.length) })
     await this.localDB.put(approved)
     await this.localDB.remove({ _id: id, _rev })
-    return approved as TransactionDTO
+    return approved
   }
 
   async getCategoryExpansions(): Promise<CategoryExpansionsDTO> {

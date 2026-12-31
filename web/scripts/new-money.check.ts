@@ -1,32 +1,40 @@
-// Self-check of refunds and new money: spending, envelopes, the form. Run in the web dev container:
+// Self-check of the sides of a record: spending, envelopes, the form, records of the old form. Run in the web dev container:
 //
 //   docker exec budgeting_app__web__dev sh -c 'cd /app && npx esbuild scripts/new-money.check.ts --bundle --platform=node --log-level=warning --outfile=/tmp/new-money.cjs && node /tmp/new-money.cjs'
 import { deepStrictEqual } from 'assert'
 import { getBucketPostings } from '@/domain/BucketPostings'
 import { buildEnvelopeMonth, isPiggyBank } from '@/domain/EnvelopesDomain'
 import TransactionFormDomain from '@/domain/TransactionFormDomain'
-import { deriveBucketId, getMainPartAmount, getStorageBuckets } from '@/utils/transaction-utils'
+import { deriveBucketId, getMainPartAmount } from '@/utils/transaction-utils'
+import { toOutsideForm } from '@/utils/two-sided-transaction'
 import { createMonthCalendar } from '@/utils/month-calendar'
 
 const month = '2026-12-01'
 const form = new TransactionFormDomain()
-const income = (bucketFrom: string, bucketTo: string, parts: any[] = []) =>
+const build = (
+  type: 'income' | 'expense',
+  bucketId: string,
+  isRefund: boolean,
+  parts: any[] = [],
+) =>
   form.buildTransactionDTO({
     id: 'tx:1',
     datetime: '2026-12-10 10:00:00',
     category: 'Gift',
-    type: 'income',
+    type,
     amount: '150',
     currency: 'EUR',
     payee: '',
     comment: '',
-    accountFrom: '',
+    accountFrom: 'card',
     accountTo: 'card',
-    bucketFrom,
-    bucketTo,
+    bucketFrom: type === 'expense' ? bucketId : 'default',
+    bucketTo: type === 'income' ? bucketId : 'default',
+    isRefund,
     parts,
   })
-const part = (from: string, amount: string) => ({ from, to: '', amount, category: '', comment: '' })
+const part = (to: string, amount: string) => ({ from: '', to, amount, category: '', comment: '' })
+const sides = (r: any) => [r.bucket_from, r.bucket_to]
 
 const limit = (bucketId: string, date: string, topUp?: true) => ({
   bucketId,
@@ -61,7 +69,8 @@ const view = (transaction: any) =>
 const spent = (t: any) => getBucketPostings(t).filter((p) => p.bucketId !== 'default')
 
 // a refund lowers the spending of its budget
-const refund = income('food', 'default')
+const refund = build('income', 'food', true)
+deepStrictEqual([...sides(refund), refund.refund], ['', 'food', true])
 deepStrictEqual(
   spent(refund).map((p) => [p.bucketId, p.amount]),
   [['food', -150]],
@@ -74,8 +83,9 @@ deepStrictEqual(view(refund), [
 ])
 
 // new money lowers nothing, whole or split between piggy banks
-const split = income('default', 'jar', [part('oldJar', '30')])
-deepStrictEqual(split.reallocations![0].bucket_to, 'jar')
+const split = build('income', 'jar', false, [part('oldJar', '30')])
+deepStrictEqual([...sides(split), split.refund], ['', 'jar', undefined])
+deepStrictEqual(sides(split.reallocations![0]), ['jar', 'oldJar'])
 deepStrictEqual(spent(split), [])
 deepStrictEqual(view(split), [
   ['default', 0, 0, 0],
@@ -84,10 +94,9 @@ deepStrictEqual(view(split), [
   ['oldJar', 30, 0, 30],
 ])
 deepStrictEqual([deriveBucketId(split), getMainPartAmount(split, 'income')], ['jar', 120])
-deepStrictEqual(getStorageBuckets(split), { from: '', to: '' })
 
 // into the wallet, with a part for a piggy bank
-const kept = income('default', 'default', [part('jar', '50')])
+const kept = build('income', 'default', false, [part('jar', '50')])
 deepStrictEqual(spent(kept), [])
 deepStrictEqual(view(kept), [
   ['default', 100, 0, 100],
@@ -104,7 +113,7 @@ deepStrictEqual(
 )
 
 // the kind is chosen by hand; a refund needs a budget, every part needs one too
-const isValid = (incomeKind: any, bucketFrom: string, parts: any[] = [], type = 'income') =>
+const isValid = (incomeKind: any, bucketTo: string, parts: any[] = [], type = 'income') =>
   form.validateTransaction({
     datetime: 'now',
     amount: '1',
@@ -114,7 +123,7 @@ const isValid = (incomeKind: any, bucketFrom: string, parts: any[] = [], type = 
     accountFrom: type === 'income' ? '' : 'card',
     accountTo: type === 'income' ? 'card' : '',
     incomeKind,
-    bucketFrom,
+    bucketTo,
     parts,
   })
 deepStrictEqual(
@@ -129,4 +138,40 @@ deepStrictEqual(
   ],
   [false, false, true, true, false, true, true],
 )
+// an expense: each envelope pays its share, both count it as spent
+const purchase = build('expense', 'food', false, [{ ...part('', '40'), from: 'jar' }])
+deepStrictEqual(
+  [sides(purchase), sides(purchase.reallocations![0])],
+  [
+    ['food', ''],
+    ['jar', 'food'],
+  ],
+)
+deepStrictEqual(view(purchase), [
+  ['default', 0, 0, 0],
+  ['food', 0, 110, -110],
+  ['jar', 0, 40, -40],
+  ['oldJar', 0, 0, 0],
+])
+
+// records of the old form turn into what the form saves now; the present ones stay as they are
+const old = ({ refund: _, ...t }: any, from: string, to: string) => ({
+  ...t,
+  bucket_from: from,
+  bucket_to: to,
+  ...(t.reallocations && {
+    reallocations: t.reallocations.map((r: any) => ({
+      ...r,
+      bucket_from: r.bucket_to,
+      bucket_to: r.bucket_from,
+    })),
+  }),
+})
+deepStrictEqual(toOutsideForm(old(purchase, 'default', 'food')), purchase)
+deepStrictEqual(toOutsideForm(old(refund, 'food', 'default')), refund)
+deepStrictEqual(toOutsideForm(old(split, 'default', 'jar')), split)
+deepStrictEqual(toOutsideForm(old(kept, 'default', 'default')), kept)
+for (const t of [purchase, refund, split, kept]) deepStrictEqual(toOutsideForm(t), t)
+const transfer = { ...purchase, account_to: 'cash', bucket_from: 'default', bucket_to: 'jar' }
+deepStrictEqual(toOutsideForm(transfer), transfer)
 console.log('ok')

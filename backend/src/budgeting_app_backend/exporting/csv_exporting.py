@@ -14,6 +14,7 @@ COLUMNS = [
     "comment",
     "bucket_from",
     "bucket_to",
+    "refund",
 ]
 
 
@@ -33,7 +34,7 @@ class CsvExporting:
 
 
 def _expand_reallocations(record):
-    # A reallocation moves a budget, not money: its row has both accounts empty.
+    # A reallocation moves money between buckets, not accounts: its row has both accounts empty.
     return [record] + [
         {**record, **r, "account_from": "", "account_to": ""}
         for r in record.get("reallocations", [])
@@ -58,6 +59,7 @@ def _to_csv(transactions, account_id_to_name, bucket_id_to_name):
             "comment": record.get("comment", ""),
             "bucket_from": bucket_id_to_name.get(bucket_from, bucket_from),
             "bucket_to": bucket_id_to_name.get(bucket_to, bucket_to),
+            "refund": "true" if record.get("refund") else "",
         })
 
     rows.sort(key=lambda r: r["datetime"], reverse=True)
@@ -115,12 +117,15 @@ def _demo():
 
     # a reallocation becomes an extra row with no accounts with the tx's date and payee
     tx = {"datetime": "2023-01-01", "account_from": "a1", "account_to": "", "amount": "30.00",
-          "currency": "EUR", "counterparty": "Shop", "bucket_to": "food",
-          "reallocations": [{"bucket_from": "food", "bucket_to": "gifts", "amount": "10.00",
+          "currency": "EUR", "counterparty": "Shop", "bucket_from": "food", "bucket_to": "",
+          "reallocations": [{"bucket_from": "gifts", "bucket_to": "food", "amount": "10.00",
                              "category": "Gift", "comment": "c"}]}
     lines = _to_csv([tx], accounts, {}).splitlines()
-    assert lines[1:] == ["2023-01-01,Cash,,,30.00,EUR,Shop,,default,food",
-                         "2023-01-01,,,Gift,10.00,EUR,Shop,c,food,gifts"], lines
+    assert lines[1:] == ["2023-01-01,Cash,,,30.00,EUR,Shop,,food,,",
+                         "2023-01-01,,,Gift,10.00,EUR,Shop,c,gifts,food,"], lines
+    # an income that is a refund is marked
+    tx = {"datetime": "2023-01-01", "account_to": "a1", "bucket_from": "", "bucket_to": "food", "refund": True}
+    assert _to_csv([tx], accounts, {}).splitlines()[1].endswith(",,food,true")
     print("ok")
 
 

@@ -5,7 +5,6 @@ import { mergeAccountDetailsAndProperties } from './account-coloring'
 import {
   deriveTransactionType,
   deriveAccount,
-  getStorageBuckets,
   deriveBucketId,
   getMainBucketId,
   isNewMoney,
@@ -25,7 +24,6 @@ export {
   reactSelectColorStyles,
   deriveTransactionType,
   deriveAccount,
-  getStorageBuckets,
   deriveBucketId,
   getMainBucketId,
   isNewMoney,

@@ -9,7 +9,7 @@ import {
 } from '@/types'
 import { type MonthCalendar, shiftMonth } from '@/utils/month-calendar'
 import { isNewMoney } from '@/utils/transaction-utils'
-import { DEFAULT_BUCKET_ID, getBucketPostings } from './BucketPostings'
+import { DEFAULT_BUCKET_ID, getEnvelopeDeltas } from './BucketPostings'
 import CurrencyRatesDomain from './CurrencyRatesDomain'
 
 export interface EnvelopeInfo {
@@ -22,11 +22,8 @@ export interface EnvelopeInfo {
   accounts: string[] // names of the accounts a bound envelope lives on
 }
 
-type Delta = [bucketId: string, amount: number]
-
 // Account → the envelope bound to it. A bound envelope lives only on its accounts:
-// an amount on a bound account goes to its envelope whatever the record's budget;
-// any other amount that names a bound envelope goes to the wallet.
+// a record names it on the side of such an account and nowhere else (the form sees to that).
 export type BoundBuckets = Map<string, string>
 
 export function getBoundBuckets(buckets: BucketsDTO): BoundBuckets {
@@ -37,51 +34,6 @@ export function getBoundBuckets(buckets: BucketsDTO): BoundBuckets {
     }
   }
   return bound
-}
-
-function rebind(bound: BoundBuckets, bucketId: string, accountId: string | null): string {
-  if (accountId != null && bound.has(accountId)) return bound.get(accountId)!
-  for (const b of bound.values()) if (b === bucketId) return DEFAULT_BUCKET_ID
-  return bucketId
-}
-
-// How a record changes envelope balances, in its own currency.
-export function getEnvelopeDeltas(
-  transaction: TransactionDTO,
-  bound: BoundBuckets = new Map(),
-): Delta[] {
-  const amount = parseFloat(transaction.amount)
-  const { bucket_from: from, bucket_to: to } = transaction
-
-  const { account_from: accountFrom, account_to: accountTo } = transaction
-  const on = (bucketId: string, accountId: string | null, value: number): Delta => [
-    rebind(bound, bucketId, accountId),
-    value,
-  ]
-
-  const deltas: Delta[] = []
-  if (!accountTo) {
-    // An expense paid from a chosen envelope takes the whole amount there; its parts split only budgets.
-    if (from !== DEFAULT_BUCKET_ID) return [on(from, accountFrom, -amount)]
-    deltas.push(on(to, accountFrom, -amount))
-  } else if (!accountFrom) {
-    deltas.push(on(from !== DEFAULT_BUCKET_ID ? from : to, accountTo, amount))
-  } else {
-    deltas.push(on(from, accountFrom, -amount), on(to, accountTo, amount))
-  }
-  for (const r of transaction.reallocations ?? []) {
-    const partAmount = parseFloat(r.amount)
-    deltas.push(on(r.bucket_from, null, partAmount), on(r.bucket_to, null, -partAmount))
-  }
-  return deltas
-}
-
-export function getMoveDeltas(move: MoveDTO, bound: BoundBuckets = new Map()): Delta[] {
-  const amount = parseFloat(move.amount)
-  return [
-    [rebind(bound, move.bucket_from, null), -amount],
-    [rebind(bound, move.bucket_to, null), amount],
-  ]
 }
 
 interface EnvelopesParams {
@@ -169,19 +121,15 @@ function prepare({
   const forEachDelta = (
     visit: (record: EnvelopeRecord, bucketId: string, amount: number) => void,
   ) => {
-    const visitAll = (record: EnvelopeRecord, currency: string, deltas: Delta[]) =>
-      deltas.forEach(([bucketId, amount]) => {
-        const converted = convert(bucketId, amount, currency, record.month)
+    const visitAll = (record: EnvelopeRecord) => {
+      const source = (record.transaction ?? record.move)!
+      getEnvelopeDeltas(source).forEach(([bucketId, amount]) => {
+        const converted = convert(bucketId, amount, source.currency, record.month)
         if (converted != null) visit(record, bucketId, converted)
       })
-    transactions.forEach((t) =>
-      visitAll(
-        { transaction: t, month: calendar.monthOf(t.datetime) },
-        t.currency,
-        getEnvelopeDeltas(t, bound),
-      ),
-    )
-    moves.forEach((m) => visitAll({ move: m, month: m.month }, m.currency, getMoveDeltas(m, bound)))
+    }
+    transactions.forEach((t) => visitAll({ transaction: t, month: calendar.monthOf(t.datetime) }))
+    moves.forEach((m) => visitAll({ move: m, month: m.month }))
   }
 
   const accountName = new Map(accountProperties.accounts.map((a) => [a.id, a.name]))
@@ -207,8 +155,7 @@ function prepare({
 
 export interface EnvelopeOperation {
   id: string
-  // change of the envelope in its currency; 0: a purchase of this budget paid from another envelope
-  amount: number
+  amount: number // change of the envelope in its currency
   transaction?: TransactionDTO
   move?: MoveDTO
 }
@@ -314,8 +261,6 @@ export function buildEnvelopeMonth(params: EnvelopesParams, month: string): Enve
     addOperation(bucketId, amount, record)
   })
 
-  // purchases of a budget that another envelope paid for
-  const budgeted = new Map<string, Set<string>>()
   // money on the accounts no envelope is bound to, by currency: at the start and at the end of the month
   const before = new Map<string, number>()
   const after = new Map<string, number>()
@@ -329,14 +274,6 @@ export function buildEnvelopeMonth(params: EnvelopesParams, month: string): Enve
     }
     change(t.account_from, -parseFloat(t.amount))
     change(t.account_to, parseFloat(t.amount))
-    if (recordMonth !== month) continue
-    const ids = new Set(
-      getBucketPostings(t)
-        .map((p) => p.bucketId)
-        .filter((id) => id !== DEFAULT_BUCKET_ID),
-    )
-    budgeted.set(t._id, ids)
-    ids.forEach((bucketId) => addOperation(bucketId, 0, { transaction: t }))
   }
 
   // cards go common envelopes first; one side of a move is the envelope itself, so the sum orders by the other
@@ -383,8 +320,8 @@ export function buildEnvelopeMonth(params: EnvelopesParams, month: string): Enve
       toTransfer,
       toTransferFromWallet: toTransfer && convert(DEFAULT_BUCKET_ID, toTransfer, e.currency, month),
       operations: [...operations.get(e.id)!.values()]
-        // a transfer inside one envelope changes nothing
-        .filter((o) => o.amount !== 0 || budgeted.get(o.id)?.has(e.id))
+        // a transfer inside one envelope changes nothing; a purchase split to the last cent is still its purchase
+        .filter((o) => o.amount !== 0 || o.transaction?.reallocations)
         .sort(
           (a, b) =>
             (b.transaction?.datetime ?? '').localeCompare(a.transaction?.datetime ?? '') ||

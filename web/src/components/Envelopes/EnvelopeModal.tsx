@@ -219,15 +219,12 @@ function Operations({
             </div>
           )}
           {o.transaction && (
-            // paid from another envelope: counted in the budget, this envelope is untouched
-            <div style={envelopeId && o.amount === 0 ? { opacity: 0.5 } : undefined}>
-              <TransactionTile
-                t={o.transaction}
-                highlight={{ bucketId: envelopeId ?? undefined }}
-                onDimensionsChange={() => {}}
-                onLongPress={() => setFocused(o.transaction!)}
-              />
-            </div>
+            <TransactionTile
+              t={o.transaction}
+              highlight={{ bucketId: envelopeId ?? undefined }}
+              onDimensionsChange={() => {}}
+              onLongPress={() => setFocused(o.transaction!)}
+            />
           )}
           {o.move && (
             <div

@@ -6,7 +6,7 @@ Transaction creation and editing module.
 
 **UTC/local time conversion** — Datetimes are stored in UTC; `TransactionFormContainer` converts to local time on load and back to UTC on save.
 
-**Account step mapping** — All transaction types use `accountFrom`/`accountTo` directly. The Account step maps to `accountTo` for income, `accountFrom` for expense/transfer. The BudgetName step maps to `bucketFrom` for income, `bucketTo` for expense.
+**Account step mapping** — All transaction types use `accountFrom`/`accountTo` directly. The Account step maps to `accountTo` for income, `accountFrom` for expense/transfer. The BudgetName step follows it: `bucketTo` for income, `bucketFrom` for expense.
 
 **`LimitedAccountSelect` injection** — The parent passes in an account selector component, keeping account-fetching logic outside this module.
 

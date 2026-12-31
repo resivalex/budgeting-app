@@ -14,16 +14,16 @@ Supports income, expense, and transfer types. For transaction type derivation ru
 
 - **Transfer**: Origin and destination accounts are independent and may be equal.
 - **Envelope of a transfer**: optional «из конверта» and «в конверт», hidden behind a link while it is the wallet.
-- **Envelope of an expense**: by default the envelope of its budget pays. The link «+ из конверта» chooses another one. Envelopes bound to accounts are not offered, and the link is hidden when paying from a bound account.
+- **Envelope of an expense**: its budget pays.
+- **Accounts bound to an envelope**: their side always names that envelope; other accounts and parts are not offered it.
 - **Kind of an income** («Что это?»): «Возврат покупки» or «Новые деньги», nothing is chosen in a new record and it can't be saved without it. Changing the kind clears the buckets of the record and of its parts.
   - A refund needs a budget; the wallet is not offered.
   - New money goes to the wallet or to a piggy bank of the record's month («Куда положить»), its parts too. Under the wallet a hint tells to raise the plan to spend the money this month.
-- **Envelope of a refund**: comes from the budget; the field shows only on records that already have it.
 - **Month note**: «Учитывается в …» appears under the date when the budget month differs from the phone's.
 
 ## Field Visibility by Type
 
-- **Income/Expense**: Account, kind (income), storage bucket, BudgetName, Category, Payee, Comment
+- **Income/Expense**: Account, kind (income), BudgetName, Category, Payee, Comment
 - **Transfer**: Account (source), source bucket, Account (destination), destination bucket, Comment
 
 ## Smart Initialization & Defaults
@@ -40,4 +40,4 @@ Supports income, expense, and transfer types. For transaction type derivation ru
 Switching transaction type preserves the primary account and active bucket while resetting hidden fields:
 
 - Primary account maps to `accountTo` for income, `accountFrom` for expense/transfer — if the new primary field is empty, the value moves from the old primary
-- Budget and storage bucket swap sides between `bucketFrom` and `bucketTo` on income↔expense switches; the envelope of new money becomes the budget
+- The budget stays on the side of the own account on income↔expense switches; a switch to or from a transfer clears it

@@ -4,7 +4,7 @@ import BudgetName from './BudgetName'
 import Category from './Category'
 import Comment from './Comment'
 
-// '' on the main side stands for the transaction's main budget (expense: from, income: to).
+// '' on the main side stands for the transaction's main budget (expense: to, income: from).
 export interface PartDraft {
   from: string
   to: string
@@ -53,9 +53,9 @@ export default function Parts({
   nextStep,
 }: Props) {
   const hasMain = type === 'expense' || type === 'income'
-  // The side a part assigns its amount to, and the side it takes it from.
-  const partSide = type === 'income' ? 'from' : 'to'
-  const mainSide = type === 'income' ? 'to' : 'from'
+  // An expense part pays its share to the main envelope; an income part gets its share from it.
+  const partSide = type === 'income' ? 'to' : 'from'
+  const mainSide = type === 'income' ? 'from' : 'to'
   const insteadOptions = [{ value: '', label: 'нет' }, ...allBucketOptions]
 
   const update = (index: number, patch: Partial<PartDraft>) =>

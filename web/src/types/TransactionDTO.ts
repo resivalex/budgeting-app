@@ -1,4 +1,5 @@
-// Part of a transaction moved between budgets, without moving money.
+// A part of a transaction that is another envelope's: moves between envelopes, not between accounts.
+// An expense: from the part's envelope to the main one, which has paid for all. An income: the other way.
 export interface ReallocationDTO {
   bucket_from: string
   bucket_to: string
@@ -7,6 +8,7 @@ export interface ReallocationDTO {
   comment: string
 }
 
+// Money leaves the `from` side and comes to the `to` side; '' is the outside world, for accounts and buckets alike.
 export interface TransactionDTO {
   _id: string
   datetime: string
@@ -20,5 +22,6 @@ export interface TransactionDTO {
   bucket_from: string
   bucket_to: string
   kind: 'transaction'
+  refund?: true // an income that lowers what its envelope spent; without it an income is new money
   reallocations?: ReallocationDTO[]
 }

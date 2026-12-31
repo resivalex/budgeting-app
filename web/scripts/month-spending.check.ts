@@ -38,8 +38,8 @@ const budget = (bucketId: string, amount: number, spentAmount: number, currency 
   transactions: [],
 })
 const expense = (bucket: string, amount: string): any => ({
-  bucket_from: 'default',
-  bucket_to: bucket,
+  bucket_from: bucket,
+  bucket_to: '',
   account_from: 'card',
   account_to: '',
   amount,

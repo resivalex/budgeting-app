@@ -10,7 +10,13 @@ export { default as TransactionFormDomain } from './TransactionFormDomain'
 export type { IncomeKind } from './TransactionFormDomain'
 export { default as TransactionFilterDomain } from './TransactionFilterDomain'
 export { default as AuthDomain } from './AuthDomain'
-export { buildEnvelopeMonth, includeLeftovers, isPiggyBank, isPlannable } from './EnvelopesDomain'
+export {
+  buildEnvelopeMonth,
+  getBoundBuckets,
+  includeLeftovers,
+  isPiggyBank,
+  isPlannable,
+} from './EnvelopesDomain'
 export type { EnvelopeMonth, EnvelopeOperation } from './EnvelopesDomain'
 export { getMonthSpending } from './MonthSpending'
 export type { MonthSpending } from './MonthSpending'
