@@ -10,7 +10,6 @@ import {
   PlanListDTO,
   TimeZonesDTO,
 } from '@/types'
-import { toOutsideForm } from '@/utils/two-sided-transaction'
 import PouchDB from 'pouchdb'
 
 function initializeLocalPouchDB() {
@@ -88,20 +87,20 @@ export default class DbService {
   }
 
   async readAllTransactions(): Promise<TransactionDTO[]> {
-    return (await this.readByPrefix('tx:')).map(toOutsideForm)
+    return this.readByPrefix('tx:')
   }
 
   // Drafts added by an assistant: same doc shape, `review:<uuid>` id, not counted anywhere.
   async readReviewTransactions(): Promise<TransactionDTO[]> {
-    return (await this.readByPrefix('review:')).map(toOutsideForm)
+    return this.readByPrefix('review:')
   }
 
   async approveReviewTransaction(id: string): Promise<TransactionDTO> {
     const { _rev, ...fields } = await this.localDB.get(id)
-    const approved = toOutsideForm({ ...fields, _id: 'tx:' + id.slice('review:'.length) })
+    const approved = { ...fields, _id: 'tx:' + id.slice('review:'.length) }
     await this.localDB.put(approved)
     await this.localDB.remove({ _id: id, _rev })
-    return approved
+    return approved as TransactionDTO
   }
 
   async getCategoryExpansions(): Promise<CategoryExpansionsDTO> {

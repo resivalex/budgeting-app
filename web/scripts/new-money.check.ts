@@ -1,4 +1,4 @@
-// Self-check of the sides of a record: spending, envelopes, the form, records of the old form. Run in the web dev container:
+// Self-check of the sides of a record: spending, envelopes, the form. Run in the web dev container:
 //
 //   docker exec budgeting_app__web__dev sh -c 'cd /app && npx esbuild scripts/new-money.check.ts --bundle --platform=node --log-level=warning --outfile=/tmp/new-money.cjs && node /tmp/new-money.cjs'
 import { deepStrictEqual } from 'assert'
@@ -6,7 +6,6 @@ import { getBucketPostings } from '@/domain/BucketPostings'
 import { buildEnvelopeMonth, isPiggyBank } from '@/domain/EnvelopesDomain'
 import TransactionFormDomain from '@/domain/TransactionFormDomain'
 import { deriveBucketId, getMainPartAmount } from '@/utils/transaction-utils'
-import { toOutsideForm } from '@/utils/two-sided-transaction'
 import { createMonthCalendar } from '@/utils/month-calendar'
 
 const month = '2026-12-01'
@@ -153,25 +152,4 @@ deepStrictEqual(view(purchase), [
   ['jar', 0, 40, -40],
   ['oldJar', 0, 0, 0],
 ])
-
-// records of the old form turn into what the form saves now; the present ones stay as they are
-const old = ({ refund: _, ...t }: any, from: string, to: string) => ({
-  ...t,
-  bucket_from: from,
-  bucket_to: to,
-  ...(t.reallocations && {
-    reallocations: t.reallocations.map((r: any) => ({
-      ...r,
-      bucket_from: r.bucket_to,
-      bucket_to: r.bucket_from,
-    })),
-  }),
-})
-deepStrictEqual(toOutsideForm(old(purchase, 'default', 'food')), purchase)
-deepStrictEqual(toOutsideForm(old(refund, 'food', 'default')), refund)
-deepStrictEqual(toOutsideForm(old(split, 'default', 'jar')), split)
-deepStrictEqual(toOutsideForm(old(kept, 'default', 'default')), kept)
-for (const t of [purchase, refund, split, kept]) deepStrictEqual(toOutsideForm(t), t)
-const transfer = { ...purchase, account_to: 'cash', bucket_from: 'default', bucket_to: 'jar' }
-deepStrictEqual(toOutsideForm(transfer), transfer)
 console.log('ok')
