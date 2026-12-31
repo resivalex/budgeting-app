@@ -17,7 +17,7 @@ One rule for money in accounts and in envelopes, for transactions, their parts a
 - An expense: `bucket_from` is the envelope that pays (its budget), `bucket_to` is empty.
 - An income: `bucket_from` is empty, `bucket_to` is the envelope that gets the money.
 - A transfer: the envelopes of its accounts, usually the wallet (`default`) on both sides.
-- A part (`reallocations`): its own envelope pays or gets its share directly, the other side is empty as in the transaction itself. The transaction's own envelope has the rest: the total minus the parts.
+- A part (`reallocations`): its own envelope pays or gets its share directly, the other side is empty as in the transaction itself. The transaction's own envelope has the rest: the total minus the parts, always above zero.
 - Both accounts are never empty: moving money between envelopes alone is a move.
 - `default` always means the wallet. A record names an envelope bound to accounts on the side of such an account and nowhere else.
 
@@ -38,7 +38,7 @@ Spent = expenses minus refunds. It is the change of the envelope with the opposi
 
 ### Envelopes
 
-- An expense is paid by the envelope of its budget. To pay for it from another one, add a move.
+- An expense is paid by the envelope of its budget, its parts by their own. To cover a budget from another envelope, add a move.
 - Every record is converted at the rates of its own month.
 
 See [Envelopes PRD](../components/Envelopes/PRD.md) for plans and transfers.
@@ -53,4 +53,4 @@ See [TransactionForm PRD](../components/TransactionForm/PRD.md) for form-to-sche
 
 ### Transaction Filtering
 
-Text search supports mistyped input via cross-layout (English/Russian keyboard) matching. Account filter matches against both `account_from` and `account_to`; bucket filter matches against both `bucket_from` and `bucket_to`.
+Text search supports mistyped input via cross-layout (English/Russian keyboard) matching. Account filter matches against both `account_from` and `account_to`; bucket filter matches against both `bucket_from` and `bucket_to`, of the transaction and of its parts.

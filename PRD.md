@@ -6,8 +6,8 @@ Offline-first personal finance application with multi-currency support, automate
 
 ## Key Business Rules
 
-- **Transaction Types**: Each transaction is classified as income, expense, transfer, or custom based on account ownership — see [Transaction Domain PRD](./web/src/domain/PRD.md) for derivation rules.
-- **Budget Assignment**: Every transaction is assigned a bucket (budget category). The category-to-bucket mapping determines the default assignment, with manual override available.
+- **Transaction Types**: Each transaction is classified as income, expense or transfer by which of its accounts is empty — see [Transaction Domain PRD](./web/src/domain/PRD.md) for derivation rules.
+- **Budget Assignment**: Every transaction names the bucket (budget envelope) that pays or gets the money; its parts can belong to other buckets. The category-to-bucket mapping determines the default assignment, with manual override available.
 - **Multi-Currency**: All features support multiple currencies with configurable exchange rates.
 - **Offline-First**: Full functionality without internet; bidirectional sync on reconnect with automatic conflict resolution.
 

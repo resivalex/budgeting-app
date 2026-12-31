@@ -14,7 +14,7 @@ Supports income, expense, and transfer types. For transaction type derivation ru
 
 - **Transfer**: Origin and destination accounts are independent and may be equal.
 - **Envelope of a transfer**: optional «из конверта» and «в конверт», hidden behind a link while it is the wallet.
-- **Envelope of an expense**: its budget pays.
+- **Envelope of an expense**: its budget pays, each part is paid by its own.
 - **Accounts bound to an envelope**: their side always names that envelope; other accounts and parts are not offered it.
 - **Parts**: each has an amount, and together they are less than the total: the main budget always has a share of its own. Otherwise what is left is shown in red and the record can't be saved.
 - **Kind of an income** («Что это?»): «Возврат покупки» or «Новые деньги», nothing is chosen in a new record and it can't be saved without it. Changing the kind clears the buckets of the record and of its parts.
@@ -24,7 +24,7 @@ Supports income, expense, and transfer types. For transaction type derivation ru
 
 ## Field Visibility by Type
 
-- **Income/Expense**: Account, kind (income), BudgetName, Category, Payee, Comment
+- **Income/Expense**: Account, kind (income), BudgetName, Category, Payee, Comment, Parts
 - **Transfer**: Account (source), source bucket, Account (destination), destination bucket, Comment
 
 ## Smart Initialization & Defaults

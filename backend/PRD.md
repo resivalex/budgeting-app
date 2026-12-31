@@ -16,7 +16,7 @@ Tracks when the server-side database was last changed so the frontend can detect
 
 ### Data Export
 
-On-demand CSV export of all transactions with resolved human-readable names. Transaction types derived from account ownership — see [Transaction Domain PRD](../web/src/domain/PRD.md) for derivation rules.
+On-demand CSV export of all transactions with resolved human-readable names. An empty account or bucket is the outside world, a split transaction takes one row per part — see [Transaction Domain PRD](../web/src/domain/PRD.md) for the meaning of the fields.
 
 ### Backup & Restore
 
