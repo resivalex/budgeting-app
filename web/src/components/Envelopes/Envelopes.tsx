@@ -96,6 +96,7 @@ export default function Envelopes({
   const pending = month >= currentMonth ? others.filter(needsTransfer) : []
   const isForecast = month > currentMonth
   const planned = others.filter((e) => e.allocated !== null)
+  const planTotal = planned.reduce((sum, e) => sum + e.allocated!, 0) // in the wallet's currency
   // common envelopes first within a group
   const cards = [...others.filter((e) => e.isCommon), ...others.filter((e) => !e.isCommon)]
   const inGroup = (group: string) =>
@@ -160,7 +161,11 @@ export default function Envelopes({
         barColor={e.isTopUp ? JAR_COLOR : PLAN_COLOR}
         isUnplanned={!budget && own?.group === 'over'}
         currency={budget?.currency ?? e.currency}
-        movement={movement(e, currency, rate)}
+        movement={
+          e.id === DEFAULT_BUCKET_ID
+            ? walletMovement(e, others.some(needsTransfer) ? null : planTotal)
+            : movement(e, currency, rate)
+        }
         expectationRatio={e.isTopUp ? null : expectationRatio}
         onClick={() => setOpenId(e.id)}
       >
@@ -226,12 +231,7 @@ export default function Envelopes({
         {!spending && planned.length > 0 && wallet && (
           <div className="pt-2 px-2 is-flex is-justify-content-space-between">
             <span>Распределено на {dayjs(month).format('MMMM')}</span>
-            <span className="has-text-weight-semibold">
-              {money(
-                planned.reduce((sum, e) => sum + e.allocated!, 0),
-                wallet.currency,
-              )}
-            </span>
+            <span className="has-text-weight-semibold">{money(planTotal, wallet.currency)}</span>
           </div>
         )}
         {pending.length > 0 && wallet && (
@@ -534,7 +534,11 @@ function Card({
               {isUnplanned && ' · плана нет'}
             </div>
           )}
-          {movement && <div className="is-size-7 has-text-grey">{movement}</div>}
+          {movement && (
+            <div className="is-size-7 has-text-grey" style={{ whiteSpace: 'pre-line' }}>
+              {movement}
+            </div>
+          )}
           {children}
         </div>
       </div>
@@ -562,15 +566,23 @@ function jarFlows(e: EnvelopeMonth, rate: number): [string, string][] {
 
 // Moves that the plan and the spending don't explain; null when there are none.
 function movement(e: EnvelopeMonth, currency: string, rate: number): string | null {
-  if (e.isTopUp) return null // see jarFlows
-  const parts = [
-    e.id === DEFAULT_BUCKET_ID &&
-      isSeen(e.planned) &&
-      `${e.planned < 0 ? 'переведено в конверты' : 'возвращено из конвертов'} ${money(Math.abs(e.planned), currency)}`,
-    isSeen(e.moved / rate) &&
-      `переносы ${signed(e.moved / rate)} ${convertCurrencyCodeToSymbol(currency)}`,
-  ]
-  return parts.filter(Boolean).join(' · ') || null
+  if (e.isTopUp || !isSeen(e.moved / rate)) return null // a piggy bank: see jarFlows
+  return `переносы ${signed(e.moved / rate)} ${convertCurrencyCodeToSymbol(currency)}`
+}
+
+// Transfers by plan also close the debts of earlier months or take their leftovers into account,
+// so they differ from the plan. planTotal is null while some transfers are not made yet.
+function walletMovement(e: EnvelopeMonth, planTotal: number | null): string | null {
+  const lines: string[] = []
+  const transferred = Math.round(-e.planned)
+  if (transferred < 0) lines.push(`возвращено из конвертов ${money(-transferred, e.currency)}`)
+  if (transferred > 0) {
+    const plan = planTotal === null ? transferred : Math.round(planTotal)
+    const debts = transferred - plan // of rounded numbers, so that the line adds up
+    const parts = `: план ${money(plan, e.currency)} ${debts > 0 ? '+ долги' : '− остатки'} прошлых месяцев ${money(Math.abs(debts), e.currency)}`
+    lines.push(`переведено в конверты ${money(transferred, e.currency)}${debts === 0 ? '' : parts}`)
+  }
+  return [...lines, movement(e, e.currency, 1)].filter(Boolean).join('\n') || null
 }
 
 // What to move so that the envelope starts the month with its plan.
