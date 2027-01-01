@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import dayjs from 'dayjs'
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
+import { faRotateLeft } from '@fortawesome/free-solid-svg-icons'
 import Select from 'react-select'
 import { v4 as uuidv4 } from 'uuid'
 import { BucketDTO, CurrencyConfigsDTO, PlanItemDTO, PlanListDTO } from '@/types'
@@ -7,14 +9,16 @@ import {
   copyToMonth,
   CurrencyRatesDomain,
   decide,
+  getSettled,
   getUndecided,
   groupByPerson,
-  groupWithWaiting,
+  groupWithEarlier,
   isPlanOutdated,
   planItemKey,
   PlanBudget,
   PlanGroup,
   PlanUpdate,
+  reopen,
   toggleBought,
 } from '@/domain'
 import { shiftMonth } from '@/utils/month-calendar'
@@ -69,7 +73,9 @@ export default function PlanList({
   const waiting = isEditable
     ? getUndecided(items, month).filter((i) => budgets.some((b) => b.envelope.id === i.bucket))
     : []
-  const waitingOf = (b: PlanBudget) => waiting.filter((i) => i.bucket === b.envelope.id)
+  const settled = isEditable ? getSettled(items, month) : []
+  const earlierOf = (b: PlanBudget) =>
+    [...waiting, ...settled].filter((i) => i.bucket === b.envelope.id)
   // the form of a waiting item edits its copy for this month
   const edited = waiting.find((i) => editing && planItemKey(i) === planItemKey(editing))
 
@@ -84,7 +90,7 @@ export default function PlanList({
   const shown = budgets.filter(
     (b) =>
       b.items.length > 0 ||
-      waitingOf(b).length > 0 ||
+      earlierOf(b).length > 0 ||
       b.plan ||
       (b.envelope.isTopUp && b.target !== null),
   )
@@ -177,6 +183,18 @@ export default function PlanList({
     </div>
   )
 
+  const renderUndo = (item: PlanItemDTO) => (
+    <button
+      className="button is-small is-ghost px-2"
+      disabled={isSaving}
+      aria-label={`Вернуть: ${item.name}`}
+      title="Вернуть"
+      onClick={() => run(() => onItemsSave([reopen(item)]))}
+    >
+      <FontAwesomeIcon icon={faRotateLeft} />
+    </button>
+  )
+
   const renderItems = (groups: PlanGroup[], currency = '') => (
     <PlanItemRows
       groups={groups}
@@ -185,6 +203,8 @@ export default function PlanList({
       onClick={(item) => setEditing(waiting.includes(item) ? copyToMonth(item, month) : item)}
       waiting={waiting}
       renderDecision={renderDecision}
+      settled={settled}
+      renderUndo={renderUndo}
     />
   )
 
@@ -322,7 +342,7 @@ export default function PlanList({
                 )}
               </div>
               <div className="px-1">
-                {renderItems(groupWithWaiting(b, waitingOf(b), planList.people), b.currency)}
+                {renderItems(groupWithEarlier(b, earlierOf(b), planList.people), b.currency)}
               </div>
               {isEditable && (
                 <button

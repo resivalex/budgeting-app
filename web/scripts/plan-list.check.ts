@@ -6,10 +6,12 @@ import {
   buildPlanBudgets,
   copyToMonth,
   decide,
+  getSettled,
   getUndecided,
   groupByPerson,
-  groupWithWaiting,
+  groupWithEarlier,
   isPlanOutdated,
+  reopen,
   sortPlanItems,
   toggleBought,
 } from '@/domain/PlanList'
@@ -50,6 +52,27 @@ equal(decide(rent, 'kept', jan, { ...copyToMonth(rent, jan), amount: '120.00' })
 ])
 equal(decide(coat, 'dropped', jan), [{ ...coat, next: 'dropped' }])
 equal(decide(rent, 'later', jan)[0].repeats, undefined)
+// bought and dropped ones of the month before are shown until they are taken back
+const done = item('done', dec, { bought: true })
+const dropped = item('dropped', dec, { next: 'dropped' })
+const droppedRent = { ...rent, next: 'dropped' }
+const hidden = [
+  skipped,
+  rent,
+  coat,
+  item('kept', dec, { bought: true, next: 'kept' }),
+  item('later', dec, { bought: true, next: 'later' }),
+  item('old', nov, { bought: true }),
+  item('this month', jan, { bought: true }),
+  item('wish', ''),
+]
+equal(
+  ids(getSettled([...hidden, done, dropped, droppedRent], jan)),
+  ids([done, dropped, droppedRent]),
+)
+equal(getUndecided([done, dropped, droppedRent], jan), [])
+equal([done, dropped, droppedRent].map(reopen), [item('done', dec), item('dropped', dec), rent])
+equal(getUndecided([done, dropped, droppedRent].map(reopen), jan).length, 3)
 // both the copy and the decision are saved; two phones make one record
 const save = (all: any[], changed: any[]) => [
   ...new Map([...all, ...changed].map((i) => [i._id, i])).values(),
@@ -160,9 +183,9 @@ equal(
   budgets[2].groups.map((g) => g.sum),
   [null],
 )
-// waiting items stand among the others, but are not in the sums
+// items of earlier months stand among the others, but are not in the sums
 equal(
-  groupWithWaiting(
+  groupWithEarlier(
     budgets[0],
     [item('more', dec, { person: 'P2' }), item('new', dec, { person: 'P3' })],
     ['P1', 'P2'],

@@ -1,4 +1,6 @@
 import { ReactNode } from 'react'
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
+import { faCheck } from '@fortawesome/free-solid-svg-icons'
 import { PlanItemDTO } from '@/types'
 import { PlanGroup } from '@/domain'
 import { convertCurrencyCodeToSymbol, formatFinancialAmount } from '@/utils'
@@ -8,6 +10,8 @@ export const money = (amount: number, currency: string) =>
 
 export const itemAmount = ({ amount, currency }: PlanItemDTO) => money(parseFloat(amount), currency)
 
+const ONE_LINE = { minWidth: 0, whiteSpace: 'nowrap', textOverflow: 'ellipsis' } as const
+
 interface Props {
   groups: PlanGroup[]
   currency: string // of the sums
@@ -15,6 +19,8 @@ interface Props {
   onClick?: (item: PlanItemDTO) => void
   waiting?: PlanItemDTO[] // not in this month yet: pale, can't be ticked
   renderDecision?: (item: PlanItemDTO) => ReactNode // under a waiting item
+  settled?: PlanItemDTO[] // bought or dropped last month: one short line, struck through
+  renderUndo?: (item: PlanItemDTO) => ReactNode // at the end of a settled item
 }
 
 // The items of one budget, grouped by the person they are for.
@@ -25,6 +31,8 @@ export default function PlanItemRows({
   onClick,
   waiting = [],
   renderDecision,
+  settled = [],
+  renderUndo,
 }: Props) {
   return (
     <>
@@ -41,12 +49,16 @@ export default function PlanItemRows({
           )}
           {items.map((item, n) => {
             const isWaiting = waiting.includes(item)
+            const borderTop = !person || n > 0 ? '1px solid #f0f0f0' : undefined
+            if (settled.includes(item)) {
+              return (
+                <div key={item._id} className="px-2" style={{ borderTop }}>
+                  <SettledRow item={item}>{renderUndo?.(item)}</SettledRow>
+                </div>
+              )
+            }
             return (
-              <div
-                key={item._id}
-                className="py-2 px-2"
-                style={{ borderTop: !person || n > 0 ? '1px solid #f0f0f0' : undefined }}
-              >
+              <div key={item._id} className="py-2 px-2" style={{ borderTop }}>
                 <Row
                   item={item}
                   isPale={isWaiting || !!item.bought}
@@ -60,6 +72,22 @@ export default function PlanItemRows({
         </div>
       ))}
     </>
+  )
+}
+
+function SettledRow({ item, children }: { item: PlanItemDTO; children: ReactNode }) {
+  const isDropped = item.next === 'dropped'
+  return (
+    <div className="is-flex is-align-items-center is-size-7 has-text-grey">
+      {!isDropped && <FontAwesomeIcon icon={faCheck} className="mr-2" title="Куплено" />}
+      <del className="is-flex-grow-1 is-clipped" style={ONE_LINE} title={item.name}>
+        {item.name}
+      </del>
+      <del className="px-2" style={{ flex: 'none' }}>
+        {itemAmount(item)}
+      </del>
+      {children}
+    </div>
   )
 }
 

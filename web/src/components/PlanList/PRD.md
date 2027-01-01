@@ -13,7 +13,8 @@ What to buy and pay for in a month, line by line. The sums of the list become th
   - «Куплено»: the tick was forgotten;
   - «Оставить»: goes to the new month; «Оставить все» does it for all of them, after a question;
   - «Отложить»: goes to «Отложенное», a wish with no month and no money;
-  - «Убрать»: stays only in the history of its month.
+  - «Убрать»: doesn't go to the new month.
+- **Settled items**: what was bought or dropped in the month before stays in the list of the next month until that month ends, and can be taken back. «Вернуть» removes the tick or the decision, and the item waits again. The tick is the same one: it goes from the earlier month too. Not shown: a bought item that had already been kept or put off, its copy lives on its own; items of months before the previous one.
 - An item keeps its key in every month, so two phones starting the same month make no duplicates.
 - **The list is not the plan until it is written.** When they differ, the budget shows both sums. Before the month starts, a budget with no plan yet shows only its list.
   - A clean-slate budget: the plan is the sum of its items, bought ones too, rounded. No items: 0, if there was a plan this month or the month before.
@@ -29,5 +30,6 @@ What to buy and pay for in a month, line by line. The sums of the list become th
 - On top: the sum of the list, the plan and «Записать в план»; how many items wait for a decision; then «Оставить все» and the budgets.
 - Inside a budget the items are grouped by the person they are for, in the order of `people` in `cfg:plan_list`: the same name for two people is not confused. When there are several people, each has the sum of their items in the currency of the budget. The same on the plan tab of an envelope; «Отложенное» is grouped too, without sums.
 - **A month being planned looks like a finished one**: items waiting for a decision stand in their budgets under their people. They are pale and are not counted in the sums until they are in the month. The form of such an item saves it to this month.
+- **Settled items** stand in the same places, one short line each: struck through, with a check mark if bought, and a button «Вернуть». They are not counted in the sums or among those waiting, and have no form. A budget with nothing else is shown too.
 - **An amount belongs to its month**: prices and tariffs change, so an item brings its last amount only as a start. Changing it leaves earlier months as they were, and the next month starts from the new one.
 - A tap on an item opens its form; another month chosen there moves the item.

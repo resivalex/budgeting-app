@@ -23,6 +23,14 @@ export function getUndecided(items: PlanItemDTO[], month: string): PlanItemDTO[]
   return items.filter((i) => i.month && i.month < month && (i.repeats || !i.bought) && !i.next)
 }
 
+// Bought or dropped last month: nothing to decide, but shown so that it can be taken back.
+export function getSettled(items: PlanItemDTO[], month: string): PlanItemDTO[] {
+  const previous = shiftMonth(month, -1)
+  return items.filter(
+    (i) => i.month === previous && (i.next === 'dropped' || (i.bought && !i.repeats && !i.next)),
+  )
+}
+
 // The records to save. `changed`: what goes on, if it was edited on the way, such as a new price.
 export function decide(
   item: PlanItemDTO,
@@ -39,6 +47,13 @@ export function decide(
 export function toggleBought(item: PlanItemDTO): PlanItemDTO {
   const { bought, ...rest } = item
   return bought ? rest : { ...rest, bought: true }
+}
+
+// A settled item waits for a decision again.
+export function reopen(item: PlanItemDTO): PlanItemDTO {
+  if (item.next !== 'dropped') return toggleBought(item)
+  const { next: _next, ...rest } = item
+  return rest
 }
 
 // numbers in names go in their order: 1-6, 7-13, 14-20
@@ -134,14 +149,15 @@ export function buildPlanBudgets(
   })
 }
 
-// The month as it will look: items of earlier months stand in their places, but are not counted yet.
-export function groupWithWaiting(
+// The month as it will look: items of earlier months, waiting and settled, stand in their places,
+// but are not counted.
+export function groupWithEarlier(
   { items, sumOf }: PlanBudget,
-  waiting: PlanItemDTO[],
+  earlier: PlanItemDTO[],
   people: string[],
 ): PlanGroup[] {
-  return groupByPerson([...items, ...waiting], people, (some) =>
-    sumOf(some.filter((i) => !waiting.includes(i))),
+  return groupByPerson([...items, ...earlier], people, (some) =>
+    sumOf(some.filter((i) => !earlier.includes(i))),
   )
 }
 
