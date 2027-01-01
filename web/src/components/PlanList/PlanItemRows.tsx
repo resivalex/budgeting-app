@@ -1,4 +1,5 @@
 import { ReactNode } from 'react'
+import _ from 'lodash'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faCheck } from '@fortawesome/free-solid-svg-icons'
 import { PlanItemDTO } from '@/types'
@@ -19,7 +20,7 @@ interface Props {
   onClick?: (item: PlanItemDTO) => void
   waiting?: PlanItemDTO[] // not in this month yet: pale, can't be ticked
   renderDecision?: (item: PlanItemDTO) => ReactNode // under a waiting item
-  settled?: PlanItemDTO[] // bought or dropped last month: one short line, struck through
+  settled?: PlanItemDTO[] // bought or dropped last month: one short line, struck through, after the others
   renderUndo?: (item: PlanItemDTO) => ReactNode // at the end of a settled item
 }
 
@@ -47,7 +48,7 @@ export default function PlanItemRows({
               {sum !== null && <span>{money(sum, currency)}</span>}
             </div>
           )}
-          {items.map((item, n) => {
+          {_.sortBy(items, (i) => settled.includes(i)).map((item, n) => {
             const isWaiting = waiting.includes(item)
             const borderTop = !person || n > 0 ? '1px solid #f0f0f0' : undefined
             if (settled.includes(item)) {
