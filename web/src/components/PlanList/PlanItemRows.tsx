@@ -1,7 +1,7 @@
 import { ReactNode } from 'react'
 import _ from 'lodash'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faCheck } from '@fortawesome/free-solid-svg-icons'
+import { faCheck, faTimes } from '@fortawesome/free-solid-svg-icons'
 import { PlanItemDTO } from '@/types'
 import { PlanGroup } from '@/domain'
 import { convertCurrencyCodeToSymbol, formatFinancialAmount } from '@/utils'
@@ -80,7 +80,12 @@ function SettledRow({ item, children }: { item: PlanItemDTO; children: ReactNode
   const isDropped = item.next === 'dropped'
   return (
     <div className="is-flex is-align-items-center is-size-7 has-text-grey">
-      {!isDropped && <FontAwesomeIcon icon={faCheck} className="mr-2" title="Куплено" />}
+      <FontAwesomeIcon
+        icon={isDropped ? faTimes : faCheck}
+        fixedWidth
+        className="mr-2"
+        title={isDropped ? 'Убрано' : 'Куплено'}
+      />
       <del className="is-flex-grow-1 is-clipped" style={ONE_LINE} title={item.name}>
         {item.name}
       </del>
