@@ -19,7 +19,7 @@ export function useSyncDomain(
   backendService: BackendService,
   dbService: DbService,
   instanceId: string,
-  onSettingsReload: () => Promise<void>,
+  loadSettings: () => Promise<() => void>,
 ) {
   const [syncStatus, setSyncStatus] = useAtom(syncStatusAtom)
   const [, setTransactions] = useAtom(transactionsAtom)
@@ -67,7 +67,7 @@ export function useSyncDomain(
         onMovesLoaded,
         onPlanItemsLoaded: setPlanItems,
         onLoadingChange,
-        onSettingsReload,
+        loadSettings,
       }),
     [
       backendService,
@@ -79,7 +79,7 @@ export function useSyncDomain(
       onMovesLoaded,
       setPlanItems,
       onLoadingChange,
-      onSettingsReload,
+      loadSettings,
     ],
   )
 

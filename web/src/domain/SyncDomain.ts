@@ -9,7 +9,8 @@ export interface SyncCallbacks {
   onPlanItemsLoaded: (items: PlanItemDTO[]) => void
   onLoadingChange: (isLoading: boolean) => void
   // Settings live in the same db, so whatever a pull brings may include them.
-  onSettingsReload: () => Promise<void>
+  // Loads them and returns the function that shows them, so that all data appears in one update.
+  loadSettings: () => Promise<() => void>
 }
 
 class SyncDomain {
@@ -34,12 +35,18 @@ class SyncDomain {
   }
 
   async pullFromLocalDb(): Promise<void> {
-    await this.callbacks.onSettingsReload()
-    const transactions = await this.dbService.readAllTransactions()
+    const [showSettings, transactions, reviewTransactions, moves, planItems] = await Promise.all([
+      this.callbacks.loadSettings(),
+      this.dbService.readAllTransactions(),
+      this.dbService.readReviewTransactions(),
+      this.dbService.readMoves(),
+      this.dbService.readPlanItems(),
+    ])
+    showSettings()
     this.callbacks.onTransactionsLoaded(transactions)
-    this.callbacks.onReviewTransactionsLoaded(await this.dbService.readReviewTransactions())
-    this.callbacks.onMovesLoaded(await this.dbService.readMoves())
-    this.callbacks.onPlanItemsLoaded(await this.dbService.readPlanItems())
+    this.callbacks.onReviewTransactionsLoaded(reviewTransactions)
+    this.callbacks.onMovesLoaded(moves)
+    this.callbacks.onPlanItemsLoaded(planItems)
   }
 
   async saveMove(move: MoveDTO): Promise<void> {

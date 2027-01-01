@@ -169,7 +169,7 @@ export default function AuthorizedAppContainer() {
 
   const authDomain = useMemo(() => new AuthDomain(storageService), [storageService])
 
-  const { refreshSettings } = useSettingsDomain(dbService)
+  const { loadSettings } = useSettingsDomain(dbService)
 
   const {
     isLoading,
@@ -183,7 +183,7 @@ export default function AuthorizedAppContainer() {
     deleteMove,
     savePlanItems,
     forceRefresh,
-  } = useSyncDomain(backendService, dbService, instanceId, refreshSettings)
+  } = useSyncDomain(backendService, dbService, instanceId, loadSettings)
 
   const [lastNotificationText, setLastNotificationText] = useState('')
 

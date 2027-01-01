@@ -9,22 +9,12 @@ type ConfigType = {
   dbUrl: string
 }
 
+const readConfig = () => new StorageService().get('config')
+
 export default function AppContainer() {
-  const [isAuthenticated, setIsAuthenticated] = useState(false)
-  const [config, setConfig] = useState<ConfigType | null>(null)
+  const [config, setConfig] = useState<ConfigType | null>(readConfig)
   const [backendService, setBackendService] = useState<BackendService | null>(null)
   const [dbService, setDbService] = useState<DbService | null>(null)
-
-  useEffect(() => {
-    const storageService = new StorageService()
-    setConfig(storageService.get('config'))
-  }, [isAuthenticated])
-
-  useEffect(() => {
-    if (config) {
-      setIsAuthenticated(true)
-    }
-  }, [config])
 
   useEffect(() => {
     if (!config) {
@@ -44,12 +34,8 @@ export default function AppContainer() {
     setDbService(service)
   }, [config])
 
-  const handleSuccessfulLogin = () => {
-    setIsAuthenticated(true)
-  }
-
-  if (!isAuthenticated) {
-    return <Login onSuccessfulLogin={handleSuccessfulLogin} />
+  if (!config) {
+    return <Login onSuccessfulLogin={() => setConfig(readConfig())} />
   }
 
   if (!backendService) {

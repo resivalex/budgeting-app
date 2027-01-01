@@ -10,6 +10,8 @@ Infrastructure layer providing API communication, local database management, typ
 
 **Database reset handling**: When the server signals a data reset, `DbService` destroys and recreates the local PouchDB instance to mirror the server state.
 
+**Document mirror**: `DocMirror` keeps all documents in memory, because PouchDB reads them one by one. It starts from `_local/snapshot` and always applies `changes` after the snapshot's `seq` before answering, so a stale or missing snapshot costs time, not correctness. Returned documents are shared — don't change them in place.
+
 **Settings storage convention**: Settings (category expansions, account properties, bucket definitions, spending limits, currency configs) use `cfg:`-prefixed keys in PouchDB, with snake_case ↔ camelCase mapping handled internally.
 
 **Typed localStorage**: `StorageService` wraps `localStorage` with a `StorageKeys` type map enforcing correct key–value types at compile time.

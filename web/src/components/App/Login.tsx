@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState } from 'react'
 import { AuthDomain } from '@/domain'
 import { StorageService } from '@/services'
 
@@ -12,12 +12,6 @@ export default function Login({ onSuccessfulLogin }: Props) {
   const [error, setError] = useState('')
 
   const authDomain = new AuthDomain(new StorageService())
-
-  useEffect(() => {
-    if (authDomain.isLoggedIn()) {
-      onSuccessfulLogin()
-    }
-  }, [onSuccessfulLogin])
 
   const handleInputChange = () => {
     setError('')

@@ -15,10 +15,6 @@ class AuthDomain {
     return config
   }
 
-  isLoggedIn(): boolean {
-    return this.storageService.get('config') !== null
-  }
-
   logout(): void {
     this.storageService.remove('config')
     window.location.reload()

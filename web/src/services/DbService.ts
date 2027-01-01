@@ -11,6 +11,7 @@ import {
   TimeZonesDTO,
 } from '@/types'
 import PouchDB from 'pouchdb'
+import DocMirror from './DocMirror'
 
 function initializeLocalPouchDB() {
   return new PouchDB('budgeting')
@@ -26,16 +27,19 @@ interface DbServiceProps {
 
 export default class DbService {
   private localDB: any
+  private mirror: DocMirror
   private readonly remoteDB: any
 
   constructor(props: DbServiceProps) {
     this.localDB = initializeLocalPouchDB()
+    this.mirror = new DocMirror(this.localDB)
     this.remoteDB = initializeRemotePouchDB(props.dbUrl)
   }
 
   async reset() {
     await this.localDB.destroy()
     this.localDB = initializeLocalPouchDB()
+    this.mirror = new DocMirror(this.localDB)
   }
 
   async addTransaction(t: TransactionDTO) {
@@ -58,12 +62,8 @@ export default class DbService {
   }
 
   private async readByPrefix(prefix: string): Promise<any[]> {
-    const result = await this.localDB.allDocs({
-      include_docs: true,
-      startkey: prefix,
-      endkey: prefix + '\uffff',
-    })
-    return result.rows.map((row: any) => row.doc)
+    await this.mirror.refresh()
+    return this.mirror.getByPrefix(prefix)
   }
 
   // Moves between envelopes: `move:<uuid>`, counted only on «Конверты».

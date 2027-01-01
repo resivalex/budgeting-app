@@ -4,6 +4,7 @@ import { TransactionDTO, AccountDetailsDTO } from '@/types'
 export default class TransactionAggregator {
   transactions: TransactionDTO[]
 
+  // Newest first, as `transactionsAtom` keeps them: recent values are taken in this order.
   constructor(transactions: any[]) {
     this.transactions = transactions
   }
@@ -64,30 +65,25 @@ export default class TransactionAggregator {
   }
 
   getRecentPayees() {
-    return this._getRecentValues('counterparty', this._sortedByDate())
+    return this._getRecentValues('counterparty', this.transactions)
   }
 
   getRecentPayeesByCategory(category: string) {
-    return this._getRecentValues('counterparty', this._sortedByDateWithCategoryFirst(category))
+    return this._getRecentValues('counterparty', this._withCategoryFirst(category))
   }
 
   getRecentComments() {
-    return this._getRecentValues('comment', this._sortedByDate())
+    return this._getRecentValues('comment', this.transactions)
   }
 
   getRecentCommentsByCategory(category: string) {
-    return this._getRecentValues('comment', this._sortedByDateWithCategoryFirst(category))
+    return this._getRecentValues('comment', this._withCategoryFirst(category))
   }
 
-  private _sortedByDate() {
-    return _.sortBy(this.transactions, (t) => -new Date(t.datetime).getTime())
-  }
-
-  private _sortedByDateWithCategoryFirst(category: string) {
-    const sorted = this._sortedByDate()
+  private _withCategoryFirst(category: string) {
     return [
-      ...sorted.filter((t) => t.category === category),
-      ...sorted.filter((t) => t.category !== category),
+      ...this.transactions.filter((t) => t.category === category),
+      ...this.transactions.filter((t) => t.category !== category),
     ]
   }
 

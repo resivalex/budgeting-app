@@ -25,14 +25,33 @@ export function useSettingsDomain(dbService: DbService) {
 
   const budgetsDomain = useMemo(() => new BudgetsDomain(dbService), [dbService])
 
-  const refreshSettings = useCallback(async () => {
-    setCategoryExpansions(await settingsDomain.loadCategoryExpansions())
-    setAccountProperties(await settingsDomain.loadAccountProperties())
-    setSpendingLimits(await budgetsDomain.loadSpendingLimits())
-    setCurrencyConfigs(await budgetsDomain.loadCurrencyConfigs())
-    setBuckets(await budgetsDomain.loadBuckets())
-    setTimeZones(await budgetsDomain.loadTimeZones())
-    setPlanList(await settingsDomain.loadPlanList())
+  const loadSettings = useCallback(async () => {
+    const [
+      categoryExpansions,
+      accountProperties,
+      spendingLimits,
+      currencyConfigs,
+      buckets,
+      timeZones,
+      planList,
+    ] = await Promise.all([
+      settingsDomain.loadCategoryExpansions(),
+      settingsDomain.loadAccountProperties(),
+      budgetsDomain.loadSpendingLimits(),
+      budgetsDomain.loadCurrencyConfigs(),
+      budgetsDomain.loadBuckets(),
+      budgetsDomain.loadTimeZones(),
+      settingsDomain.loadPlanList(),
+    ])
+    return () => {
+      setCategoryExpansions(categoryExpansions)
+      setAccountProperties(accountProperties)
+      setSpendingLimits(spendingLimits)
+      setCurrencyConfigs(currencyConfigs)
+      setBuckets(buckets)
+      setTimeZones(timeZones)
+      setPlanList(planList)
+    }
   }, [
     settingsDomain,
     budgetsDomain,
@@ -45,5 +64,5 @@ export function useSettingsDomain(dbService: DbService) {
     setPlanList,
   ])
 
-  return { refreshSettings }
+  return { loadSettings }
 }
